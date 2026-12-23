@@ -1,0 +1,26 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Runtime SQLite databases & generated traces/mailboxes (keep directory READMEs/.gitkeep)
+memory/*.db
+memory/*.db-shm
+memory/*.db-wal
+memory/*.sqlite*
+memory/*.json
+traces/*.jsonl
+traces/*.json
+*.db
+*.sqlite*
+
+# Local environment overrides
+.env
+.env.local
+

@@ -1,0 +1,52 @@
+schema_version: "1.0"
+product_id: "spec-audit"
+name: "Spec & Contract Audit"
+tagline: "Fixed-scope review of schema strictness, idempotency, and policy trust boundaries."
+summary: >-
+  A lightweight 3-day audit of a team's agent or service specs against strict schema,
+  idempotency, and trust-boundary checklists, delivered as a concrete findings report.
+target_audience:
+  - "Engineering teams preparing agentic or API workflows for staging"
+  - "Founders who want a fast failure-mode and schema audit before investing in a full pilot"
+
+capabilities:
+  - id: "cap-sa-strict-schema-review"
+    claim: "Audits YAML/JSON contract schemas for strict validation (e.g., extra='forbid') and version hygiene."
+    evidence_repo: "self"
+    evidence_path: "schemas/product.py"
+    evidence_status: "verified"
+  - id: "cap-sa-checklist-report"
+    claim: "Delivers a prioritized P0-P2 findings report covering schema, idempotency, and trust-boundary gaps."
+    evidence_repo: "self"
+    evidence_path: "docs/spec_audit_checklist.md"
+    evidence_status: "verified"
+
+non_capabilities:
+  - "Direct commits or production hotfixes in customer repositories"
+  - "Formal legal review or regulatory compliance sign-off (SOC 2, HIPAA, PCI-DSS)"
+  - "Live penetration testing of production networks"
+  - "Ongoing retainer maintenance beyond the fixed 3-day audit"
+
+pricing_version: "2026-01-v1"
+pricing:
+  - tier_name: "Fixed Spec Audit"
+    price_usd: 500
+    billing_unit: "one-time audit"
+    included_scope: "Single-service schema, idempotency, and policy boundary audit with prioritized Markdown report."
+    turnaround_days: 3
+
+delivery:
+  channel_type: "factory_contract_v1"
+  factory_contract:
+    contract_version: "v1"
+    product_sku: "spec-audit-v1"
+    required_input_fields:
+      - "prospect_id"
+      - "spec_bundle_ref"
+      - "pricing_version"
+      - "owner_approval_id"
+    poll_interval_hours: 12
+    expected_fulfillment_days: 3
+  checklist_path: "docs/spec_audit_checklist.md"
+
+active: true

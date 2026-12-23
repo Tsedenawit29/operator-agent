@@ -1,0 +1,53 @@
+schema_version: "1.0"
+product_id: "delivery-harness"
+name: "Delivery Harness Pilot"
+tagline: "Deterministic spec-to-delivery evaluation and packaging harness fulfilled via Factory contract v1."
+summary: >-
+  A scoped engineering pilot using the delivery harness to run repeatable,
+  contract-checked artifact builds and verification suites via Factory contract v1.
+target_audience:
+  - "Small engineering teams standardizing deterministic AI/software delivery pipelines"
+  - "Platform leads needing reproducible build/eval verification before release"
+
+capabilities:
+  - id: "cap-dh-factory-v1"
+    claim: "Accepts structured work orders and reports deterministic status transitions via Factory contract v1."
+    evidence_repo: "week2"
+    evidence_path: null
+    evidence_status: "pending_evidence_path"
+  - id: "cap-dh-verification-suite"
+    claim: "Produces verifiable run artifacts and pass/fail checks from the delivery harness."
+    evidence_repo: "week2"
+    evidence_path: null
+    evidence_status: "pending_evidence_path"
+
+non_capabilities:
+  - "SOC 2 Type II, HIPAA, or ISO 27001 compliance certification"
+  - "24/7 on-call production SRE support or uptime SLAs"
+  - "Direct deployment into customer production AWS/GCP/Azure accounts"
+  - "Custom LLM pre-training or GPU cluster provisioning"
+  - "Unbounded feature development outside the scoped pilot contract"
+
+pricing_version: "2026-01-v1"
+pricing:
+  - tier_name: "Scoped Pilot"
+    price_usd: 1500
+    billing_unit: "one-time pilot"
+    included_scope: "One scoped repository pipeline executed and verified through Factory contract v1 with final status report."
+    turnaround_days: 5
+
+delivery:
+  channel_type: "factory_contract_v1"
+  factory_contract:
+    contract_version: "v1"
+    product_sku: "delivery-harness-pilot-v1"
+    required_input_fields:
+      - "prospect_id"
+      - "repository_spec"
+      - "acceptance_criteria"
+      - "pricing_version"
+      - "owner_approval_id"
+    poll_interval_hours: 12
+    expected_fulfillment_days: 5
+
+active: true

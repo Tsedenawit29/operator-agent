@@ -1,0 +1,77 @@
+schema_version: "1.0"
+agent_id: "lead-orchestrator"
+name: "Lead Orchestrator"
+role: "lead"
+mission: >-
+  Own the 4-week business goals, prioritize weekly/daily work across specialists,
+  detect goal pace risk early, route tasks, and escalate approval requests to the owner.
+
+context_recipe:
+  total_max_chars: 8000
+  compaction_strategy: "Keep rolling 7-day daily summaries and active blocker/approval table; drop verbose specialist logs."
+  preserved_commitment_fields:
+    - "goal_targets"
+    - "pending_owner_approvals"
+    - "active_pilot_orders"
+    - "kill_switch_state"
+  sections:
+    - name: "owner_goals_and_rules"
+      source: "registry:owner"
+      max_chars: 2000
+      required: true
+      trust_level: "trusted_registry"
+    - name: "product_catalog_summary"
+      source: "registry:products"
+      max_chars: 1500
+      required: true
+      trust_level: "trusted_registry"
+    - name: "business_metrics_snapshot"
+      source: "memory:business"
+      max_chars: 2000
+      required: true
+      trust_level: "trusted_system"
+    - name: "work_queue_and_blockers"
+      source: "memory:system_work"
+      max_chars: 2500
+      required: true
+      trust_level: "trusted_system"
+
+memory_scopes_read:
+  - "business"
+  - "system_work"
+  - "prospect"
+memory_scopes_write:
+  - "business"
+  - "system_work"
+
+tools:
+  - "read_registries"
+  - "read_memory"
+  - "write_memory"
+  - "route_task"
+  - "request_owner_approval"
+  - "report_goal_risk"
+
+policy_tiers:
+  act:
+    - "read_registries"
+    - "read_memory"
+    - "write_memory"
+    - "route_task"
+  act_and_tell:
+    - "report_goal_risk"
+  wait_for_approval:
+    - "request_owner_approval"
+  never:
+    - "send_real_email"
+    - "modify_product_pricing"
+    - "override_kill_switch"
+
+triggers:
+  - event: "clock.daily_tick"
+    description: "Evaluate 4-week goal pacing, assign specialist tasks, and flag risk."
+  - event: "approval.owner_response"
+    description: "Route approved or rejected owner decisions back to waiting specialists."
+  - event: "specialist.escalation"
+    description: "Triage blocked threads, goal shortfalls, or delivery delays."
+

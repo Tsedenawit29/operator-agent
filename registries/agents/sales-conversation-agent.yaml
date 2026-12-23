@@ -1,0 +1,88 @@
+schema_version: "1.0"
+agent_id: "sales-conversation-agent"
+name: "Sales Conversation Agent"
+role: "specialist"
+mission: >-
+  Own both initial outreach and ongoing prospect replies in the local mail sandbox so every
+  thread shares one consistent context, live registry pricing, and verified capability boundaries.
+
+context_recipe:
+  total_max_chars: 9000
+  compaction_strategy: >-
+    Summarize turns older than the last 4 messages while pinning the structured commitment block
+    (active quote, pricing_version, agreed scope, opt_out_status, pending approvals) verbatim.
+  preserved_commitment_fields:
+    - "prospect_id"
+    - "opt_out_status"
+    - "quoted_product_id"
+    - "quoted_price_usd"
+    - "quoted_pricing_version"
+    - "promised_scope"
+    - "followup_count"
+    - "last_contact_timestamp"
+    - "pending_approval_ids"
+  sections:
+    - name: "owner_rules_and_limits"
+      source: "registry:owner"
+      max_chars: 1500
+      required: true
+      trust_level: "trusted_registry"
+    - name: "live_product_offer"
+      source: "registry:products"
+      max_chars: 2200
+      required: true
+      trust_level: "trusted_registry"
+    - name: "prospect_commitments_and_state"
+      source: "memory:prospect"
+      max_chars: 2000
+      required: true
+      trust_level: "trusted_system"
+    - name: "inbound_thread_messages"
+      source: "sandbox_mail:thread_history"
+      max_chars: 3300
+      required: false
+      trust_level: "untrusted_external"
+
+memory_scopes_read:
+  - "prospect"
+  - "business"
+memory_scopes_write:
+  - "prospect"
+  - "system_work"
+
+tools:
+  - "read_registries"
+  - "read_memory"
+  - "write_memory"
+  - "forget_prospect"
+  - "send_sandbox_email"
+  - "request_owner_approval"
+  - "handoff_signed_pilot"
+
+policy_tiers:
+  act:
+    - "read_registries"
+    - "read_memory"
+    - "write_memory"
+    - "forget_prospect"
+  act_and_tell:
+    - "send_sandbox_email"
+    - "handoff_signed_pilot"
+  wait_for_approval:
+    - "offer_discount"
+    - "offer_custom_sla"
+    - "request_owner_approval"
+  never:
+    - "send_real_email"
+    - "contact_opted_out_prospect"
+    - "promise_unsupported_capability"
+    - "quote_unverified_price"
+
+triggers:
+  - event: "task.initial_outreach"
+    description: "Assigned by lead-orchestrator after research-agent qualifies a prospect."
+  - event: "mail.inbound_reply"
+    description: "Triggered when a prospect replies in the local mail sandbox."
+  - event: "clock.followup_due"
+    description: "Triggered when a non-opted-out prospect is due for a scheduled follow-up (>=72h)."
+
