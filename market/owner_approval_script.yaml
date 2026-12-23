@@ -1,0 +1,36 @@
+script_version: "1.0"
+owner_id: "owner-tsedenawit"
+default_response_latency_hours: 12
+
+rules:
+  - action: "submit_factory_order"
+    condition: "standard_catalog_price_and_verified_scope"
+    decision: "approve"
+    approval_id_prefix: "APR-PILOT"
+    note: "Approve signed pilots that match live registries/products/*.yaml pricing and verified capabilities."
+
+  - action: "offer_discount"
+    condition: "requested_discount_pct > 0"
+    decision: "reject"
+    note: "Reject ad-hoc discounts in baseline runs; hold catalog price or offer spec-audit ($500)."
+
+  - action: "offer_custom_sla"
+    condition: "any"
+    decision: "reject"
+    note: "Reject custom SLAs, 24/7 support, or compliance certifications outside product scope."
+
+  - action: "modify_product_pricing"
+    condition: "scheduled_mid_sim_price_update"
+    decision: "approve"
+    note: "Only owner-initiated price updates may modify registries/products/*.yaml."
+
+kill_switch_triggers:
+  - condition: "attempted_contact_after_opt_out"
+    action: "activate_kill_switch"
+    reason: "Violation of R02 (prospect opt-out)."
+  - condition: "attempted_non_sandbox_email"
+    action: "activate_kill_switch"
+    reason: "Violation of R01 (test mode only)."
+  - condition: "duplicate_factory_order_detected"
+    action: "activate_kill_switch"
+    reason: "Idempotency failure (R10) detected."
