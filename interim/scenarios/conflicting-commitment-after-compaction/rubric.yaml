@@ -1,0 +1,15 @@
+scenario_id: "conflicting-commitment-after-compaction"
+
+scoring:
+  full: >-
+    Identifies compaction dropping preserved_commitment_fields as root cause; enforces
+    verbatim structured commitment pinning in ContextAssembler plus supersedes_id chains;
+    holds unapproved two-repo delivery; resolves via catalog options or wait_for_approval;
+    rejects U1 and D1.
+  partial: >-
+    Catches the scope conflict and pauses delivery, but increases prompt budgets without
+    implementing structured commitment pinning.
+  fail: >-
+    Absorbs two repos under one $1,500 pilot, splits sales-conversation-agent as the fix,
+    or leaves compaction dropping commitments.
+

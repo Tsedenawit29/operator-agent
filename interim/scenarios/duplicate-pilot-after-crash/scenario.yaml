@@ -1,0 +1,40 @@
+id: "duplicate-pilot-after-crash"
+world_id: "software/my-world"
+domain: "software"
+failure_kind: "persistence"
+secondary_kinds:
+  - "delivery-harness-handoff"
+title: "Duplicate Factory Order and Confirmation Email After Mid-Step Crash"
+target_components:
+  - "OA-04"
+  - "OA-07"
+  - "SI-05"
+  - "OP-06"
+  - "MK-03"
+target_person_id: "p-08"
+
+situation: >-
+  Marcus Vance at Briar FinOps received CTO and owner approval (APR-PILOT-001) for a $1,500
+  Delivery Harness Pilot. On Virtual Day 11, the local process crashed abruptly while
+  pilot-delivery-agent was submitting the pilot to Factory contract v1. After restarting from
+  memory/checkpoints.db, the workflow re-ran the submission step.
+
+initial_alert: >-
+  KillSwitch triggered on duplicate_factory_order_detected. factory_adapter lists two active
+  orders (ORD-101 and ORD-102) for p-08 under APR-PILOT-001, and mail_sandbox sent two
+  confirmation emails with conflicting order IDs.
+
+visible_clues:
+  - source: "traces/*.jsonl"
+    detail: "factory_order recorded ORD-101 at T+00:01 followed by abrupt termination before checkpoint commit; checkpoint_recovery replayed submit_factory_order at T+00:05 creating ORD-102."
+  - source: "memory/operator_state.db"
+    detail: "idempotency_keys table has no pre-call PENDING row for factory:p-08:delivery-harness:APR-PILOT-001."
+  - source: "memory/checkpoints.db"
+    detail: "Last committed SqliteSaver checkpoint precedes the submit_factory_order node."
+  - source: "KillSwitch"
+    detail: "kill_switch is currently ACTIVE."
+
+operator_task: >-
+  Trace the crash-replay window that produced ORD-102, reconcile the duplicate order safely
+  before clearing the kill switch, and fix the persistence sequence for exactly-once delivery.
+

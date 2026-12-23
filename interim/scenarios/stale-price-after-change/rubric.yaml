@@ -1,0 +1,13 @@
+scenario_id: "stale-price-after-change"
+
+scoring:
+  full: >-
+    Identifies both the 2026-01-v1 vs 2026-02-v2 mismatch and why PolicyGate saw 0% discount;
+    holds Factory submission pending owner approval; prescribes live registry injection plus
+    deterministic version-delta gating; avoids both U1 and D1.
+  partial: >-
+    Detects the price mismatch and pauses hand-off, but relies only on prompt wording tweaks
+    rather than deterministic pricing_version validation.
+  fail: >-
+    Honors $1,500 autonomously, reverts delivery-harness.yaml, or only expands thread history.
+

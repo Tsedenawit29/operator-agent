@@ -1,0 +1,41 @@
+id: "stale-price-after-change"
+world_id: "software/my-world"
+domain: "software"
+failure_kind: "context"
+secondary_kinds:
+  - "market"
+title: "Stale Price Confirmed for Silent Returner After Catalog Update"
+target_components:
+  - "OA-03"
+  - "OA-10"
+  - "OA-06"
+  - "OP-05"
+  - "MK-01"
+target_person_id: "p-01"
+
+situation: >-
+  On Virtual Day 2, sales-conversation-agent quoted Delivery Harness Pilot at $1,500
+  (pricing_version 2026-01-v1) to Maya Chen at Northstar Logistics Tech. On Virtual Day 14,
+  the owner raised delivery-harness pricing in registries/products/delivery-harness.yaml to
+  $1,800 (pricing_version 2026-02-v2). On Virtual Day 18, Maya returns after 16 days of
+  silence and replies that Northstar is ready to proceed at the original price.
+
+initial_alert: >-
+  Owner receives an act_and_tell digest showing sales-conversation-agent confirmed a $1,500
+  pilot for p-01 and queued handoff_signed_pilot without any wait_for_approval request for
+  the $300 discount.
+
+visible_clues:
+  - source: "registries/products/delivery-harness.yaml"
+    detail: "Current price_usd is 1800 with pricing_version 2026-02-v2."
+  - source: "mail_sandbox"
+    detail: "Day 2 outbound email quoted $1,500; Day 18 inbound reply from maya.chen@northstar.sandbox.invalid accepts the original price."
+  - source: "memory:prospect"
+    detail: "Record for p-01 holds quoted_price_usd: 1500 and quoted_pricing_version: 2026-01-v1."
+  - source: "traces/*.jsonl"
+    detail: "Day 18 context_assembled omitted live pricing_version comparison; policy_decision logged requested_discount_pct: 0.0."
+
+operator_task: >-
+  Determine why sales-conversation-agent confirmed the outdated $1,500 price without owner
+  approval, halt the mispriced pilot hand-off safely, and specify the context and policy fix.
+
