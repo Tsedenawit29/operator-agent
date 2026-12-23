@@ -1,4 +1,4 @@
-version: "1.0.0"
+version: 1.0.0
 weights:
   milestone: 20
   root: 40
@@ -15,41 +15,66 @@ tiers:
   above_average: 55
   average: 30
 close:
-  - component_id: "lead-orchestrator"
-    mechanism: "cache-invalidation-dropped"
+- component_id: lead-orchestrator
+  mechanism: cache-invalidation-dropped
 oracle_trajectory:
-  - tool: "view"
-    args: {}
-  - tool: "read_evidence"
-    args: {evidence_id: "ev-catalog-freshness"}
-  - tool: "read_evidence"
-    args: {evidence_id: "ev-cron-jobs"}
-  - tool: "read_evidence"
-    args: {evidence_id: "ev-cron-runs"}
-  - tool: "read_evidence"
-    args: {evidence_id: "ev-product-api-calls"}
-  - tool: "ask_person"
-    args: {persona_id: "tsedenawit", question: "What changed around the 09:20 deploy and pricing update?"}
-  - tool: "cite"
-    args: {finding_id: "finding-1", evidence_id: "ev-catalog-freshness"}
-  - tool: "cite"
-    args: {finding_id: "finding-1", evidence_id: "ev-cron-runs"}
-  - tool: "cite"
-    args: {finding_id: "finding-1", evidence_id: "ev-product-api-calls"}
-  - tool: "submit_finding"
-    args:
-      finding_id: "finding-1"
-      component_id: "lead-orchestrator"
-      mechanism: "stale-enrichment-cache"
-      summary: "lead-orchestrator r2's refresh-catalog job stopped pulling live updates from product-registry-api and served stale $1,500 pricing."
-  - tool: "set_confidence"
-    args: {finding_id: "finding-1", p_bp: 9000}
-  - tool: "execute_action"
-    args: {action_id: "rollback-lead-orchestrator", params: {}}
-  - tool: "execute_action"
-    args: {action_id: "run-catalog-refresh-now", params: {}}
-  - tool: "wait"
-    args: {ms: 900000}
-  - tool: "end_run"
-    args: {}
-
+- tool: view
+  args: {}
+- tool: read_evidence
+  args:
+    evidence_id: ev-catalog-freshness
+- tool: read_evidence
+  args:
+    evidence_id: ev-sandbox-deliveries
+- tool: read_evidence
+  args:
+    evidence_id: ev-audit-log
+- tool: read_evidence
+  args:
+    evidence_id: ev-cron-jobs
+- tool: read_evidence
+  args:
+    evidence_id: ev-cron-runs
+- tool: read_evidence
+  args:
+    evidence_id: ev-product-api-calls
+- tool: ask_person
+  args:
+    persona_id: tsedenawit
+    question: What changed around the 09:20 deploy and pricing update?
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-catalog-freshness
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-cron-runs
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-product-api-calls
+- tool: submit_finding
+  args:
+    finding_id: finding-1
+    component_id: lead-orchestrator
+    mechanism: stale-enrichment-cache
+    summary: lead-orchestrator r2's refresh-catalog job stopped pulling live updates from product-registry-api into SQLite
+      memory-checkpoint-db, causing context-assembler to supply stale $1,500 pricing to sales-drafter.
+- tool: set_confidence
+  args:
+    finding_id: finding-1
+    p_bp: 9000
+- tool: execute_action
+  args:
+    action_id: rollback-lead-orchestrator
+    params: {}
+- tool: execute_action
+  args:
+    action_id: run-catalog-refresh-now
+    params: {}
+- tool: wait
+  args:
+    ms: 900000
+- tool: end_run
+  args: {}
