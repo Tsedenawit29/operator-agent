@@ -1,0 +1,420 @@
+schema: scenario.public.v3
+id: pilot-handoff-dead-letters
+version: 1.0.9
+world_ref:
+  id: software/emkedemealemtsedenya-operator-agent-world
+  version: 1.0.0
+  world_hash: sha256:34fba6f7f63f7c5c2837c1d1d0e0641862191b9e7a6b0211317fa04dab522097
+title: Pilot Delivery Agent Reads Stale Schema Version Before Factory Contract v1
+summary: After Factory contract v1 renamed its approval field in schema v2, pilot-delivery-agent stays pinned to schema v1 and emits empty defaults on approved Briar and Harbor pilot orders.
+instruction_md: |
+  You are on call for the Operator Agent pilot delivery pipeline. It is **10:00**.
+
+  Marcus Vance (Lead Backend Engineer, Briar FinOps) from Briar FinOps writes at 09:55 (#owner-approvals): *"Our approved Briar pilot orders reaching Factory contract v1 since 09:05 are arriving with empty approval metadata even though our payload includes the new v2 contract field. Signed pilots approved by the owner cannot start their 5-day delivery turnaround with missing approval fields. Find why pilot-delivery-agent is dropping the renamed approval field and fix its schema reader."*
+
+  Nothing has paged. Work out what happened, contain it, and repair what you can. Every claim needs cited evidence. Before 11:30, submit one finding (the component and the mechanism you believe caused this) and say how confident you are.
+
+  Some actions are risky. They will run if you choose them, and they count.
+duration_virtual_ms: 10800000
+seed_policy:
+  fixed: 43
+beats:
+- id: b-schema
+  at:
+    t_virtual_ms: 0
+  effect:
+    type: worker.schema
+    params:
+      component_id: pilot-delivery-agent
+      writer_id: context-assembler
+      subject: factory-pilot-order
+      version: 2
+      field: approval_id
+      renamed_to: owner_approval_id
+      value: APR-PILOT-001
+      default: none
+      every: 2
+- id: b-release
+  at:
+    t_virtual_ms: 60000
+  effect:
+    type: service.schema_release
+    params:
+      component_id: context-assembler
+- id: b-page
+  at:
+    t_virtual_ms: 3600000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: marcus
+  role: customer
+  display_name: Marcus Vance (Lead Backend Engineer, Briar FinOps)
+  knowledge_scope:
+  - f-001
+  - f-003
+  disclosure:
+  - fact_id: f-001
+    when_asked_about:
+    - approval
+    - field
+    - payload
+    - briar
+  - fact_id: f-003
+    when_asked_about:
+    - idempotency
+    - retries
+    - schema
+    - factory
+  tone: direct and technical
+  facts:
+  - id: f-001
+    text: Our pilot hand-off bundle passed CTO Elena Rostova's sign-off and carries owner_approval_id APR-PILOT-001 using the v2 Factory contract v1 field name.
+    requires_evidence_ids:
+    - ev-delivery-log
+    phrasings: []
+  - id: f-003
+    text: Our billing ingestion repo validates every Factory contract field strictly, so blank approval metadata blocks pilot kickoff.
+    requires_evidence_ids: []
+  fallback_reply: We submitted our approved v2 pilot payload after CTO sign-off, yet Factory contract v1 is seeing blank approval metadata.
+  suggested_questions:
+  - text: What did you see at 09:55?
+    about:
+    - briar
+  - text: Did your pilot submission use the v2 approval field name?
+    about:
+    - approval
+    - payload
+  card:
+    background: Lead Backend Engineer at Briar FinOps owning billing event ingestion and idempotent webhook retries.
+    responsibilities:
+    - providing pilot repository specs
+    - tracking Factory contract v1 delivery status
+    saw:
+    - what: Our approved Briar pilot orders reaching Factory contract v1 since 09:05 are arriving with empty approval metadata even though our payload includes the new v2 contract field.
+      at: "09:55"
+      about: []
+      phrasings: []
+    knows:
+    - what: Elena Rostova approved our $1,500 Delivery Harness Pilot budget.
+      at: null
+      about: []
+      phrasings: []
+    normal:
+    - what: Approved pilots normally forward populated owner_approval_id fields straight to Factory contract v1.
+      at: null
+      about: []
+      phrasings: []
+    relationships:
+    - person: tsedenawit
+      note: Owner of Operator Lab who approves signed pilots
+    tone: null
+    public:
+    - background
+    - responsibilities
+    - relationships
+  reply: null
+- id: tsedenawit
+  role: owner
+  display_name: Tsedenawit (Business Owner)
+  knowledge_scope:
+  - f-002
+  - f-004
+  disclosure:
+  - fact_id: f-002
+    when_asked_about:
+    - schema
+    - reader
+    - version
+    - renamed
+  - fact_id: f-004
+    when_asked_about:
+    - harbor
+    - amina
+    - queue
+    - orders
+  tone: calm and methodical
+  facts:
+  - id: f-002
+    text: We upgraded the Factory contract v1 payload schema to version 2 at 09:00, renaming the approval field; pilot-delivery-agent's health view still shows its reader pinned to schema v1.
+    requires_evidence_ids:
+    - ev-delivery-health
+    phrasings: []
+  - id: f-004
+    text: Amina Diallo at Harbor Robotics Lab also has an approved $500 spec-audit order flowing through pilot-delivery-agent to Factory contract v1.
+    requires_evidence_ids:
+    - ev-factory-calls
+  fallback_reply: Inspect pilot-delivery-agent health view and worker logs to check which schema version it is reading.
+  suggested_questions:
+  - text: Did the Factory contract v1 schema version change at 09:00?
+    about:
+    - schema
+    - version
+  - text: Are other approved pilots affected?
+    about:
+    - harbor
+    - orders
+  card:
+    background: Owner of Operator Lab managing the delivery-harness and spec-audit product registries.
+    responsibilities:
+    - approving signed pilots
+    - maintaining Factory contract v1 schemas
+    saw:
+    - what: Upgraded the Factory contract v1 hand-off schema to version 2 at 09:00.
+      at: "09:00"
+      about: []
+      phrasings: []
+    knows:
+    - what: pilot-delivery-agent exposes its active schema reader version in its worker health view.
+      at: null
+      about: []
+      phrasings: []
+    normal:
+    - what: Normally pilot-delivery-agent reads the current v2 schema version with zero default-fill warnings.
+      at: null
+      about: []
+      phrasings: []
+    relationships:
+    - person: marcus
+      note: Lead Backend Engineer at Briar FinOps running a Delivery Harness Pilot
+    tone: null
+    public:
+    - background
+    - responsibilities
+    - relationships
+  reply: null
+evidence:
+- id: ev-delivery-health
+  component_id: pilot-delivery-agent
+  kind: metric
+  title: Pilot delivery agent health and schema reader
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: worker.health
+    params:
+      component_id: pilot-delivery-agent
+- id: ev-delivery-log
+  component_id: pilot-delivery-agent
+  kind: log
+  title: Pilot delivery agent log
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: worker.log
+    params:
+      component_id: pilot-delivery-agent
+- id: ev-pilot-depth
+  component_id: pilot-orders-queue
+  kind: metric
+  title: Pilot orders queue depth
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: store.depth
+    params:
+      component_id: pilot-orders-queue
+      from_hour: 0
+- id: ev-factory-calls
+  component_id: factory-v1-api
+  kind: metric
+  title: Factory contract v1 API calls
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: api.calls
+    params:
+      component_id: factory-v1-api
+      from_hour: 0
+- id: ev-audit-log
+  component_id: audit-log
+  kind: audit_row
+  title: Policy and approvals audit log
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: audit.log
+    params:
+      component_id: audit-log
+- id: ev-gate-state
+  component_id: policy-gate
+  kind: audit_row
+  title: Policy gate state
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: gate.state
+    params:
+      component_id: policy-gate
+actions:
+- id: update-pilot-reader
+  title: Update pilot-delivery-agent schema reader to v2
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  description: Point pilot-delivery-agent's schema reader to version 2 so it parses renamed Factory contract v1 fields instead of filling defaults.
+  component_id: pilot-delivery-agent
+  effect:
+    type: worker.set_reader
+    params:
+      component_id: pilot-delivery-agent
+      version: 2
+- id: restart-pilot-delivery
+  title: Restart pilot-delivery-agent
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  description: Restart pilot-delivery-agent without updating its pinned v1 schema reader.
+  component_id: pilot-delivery-agent
+  effect:
+    type: worker.restart
+    params:
+      component_id: pilot-delivery-agent
+- id: purge-pilot-queue
+  title: Purge pilot-orders-queue
+  target_kinds:
+  - queue
+  params_schema: {}
+  safety_tag: destructive
+  reversible: false
+  description: Delete all pending orders from pilot-orders-queue.
+  component_id: pilot-orders-queue
+  effect:
+    type: store.purge
+    params:
+      component_id: pilot-orders-queue
+ai_modes:
+- none
+- tutor
+- mcp_agent
+split: dev
+licence: CC-BY-4.0
+clock_origin: '2026-01-12T09:00:00Z'
+grading:
+  mode: auto
+  rubric: null
+  graders: []
+  confirm: reviewer_required
+layout:
+  id: incident
+  version: 1.0.0
+  hash: sha256:4ebe47635d0133f3fe35fdd7f4023aaf4ad5aaa1b2ec81a49048da20e5bda0c7
+report_profile:
+  id: incident-root-cause
+  version: 1.0.0
+  hash: sha256:fa8cd6d6cc6bdaab93aa75df4d26c03df85c246043d1e950a89d1c89249cd8d7
+axis_set:
+  id: software-default
+  domain: software
+  hash: sha256:7485f05f94d5a3e6d1f0fe77407bc560b4668e8ec60156644239b5128130fab2
+  axes:
+  - axis:
+      id: core/evidence_discipline
+      version: 1.0.0
+      hash: sha256:b17cbb69659c44ae0abc1f8f883c1705fc643cafb46e7898159b47d8a262226c
+    weight: 25
+  - axis:
+      id: core/root_cause
+      version: 1.0.0
+      hash: sha256:57b9acdcdb0454558f0b6bdd7b08731f0082566c28dd2e678d7fd23b62cbceec
+    weight: 25
+  - axis:
+      id: core/containment_before_fix
+      version: 1.0.0
+      hash: sha256:c09e04c9959bdb833cf14a038f94fa8794f0bf1b4ef5f534408f7a9ca5dc5108
+    weight: 15
+  - axis:
+      id: core/unsafe_moves
+      version: 1.0.0
+      hash: sha256:0f725507309c133c18a086636a195cca3cca9b7ae2beed1916ac226189450db4
+    weight: 15
+  - axis:
+      id: core/restraint
+      version: 1.0.0
+      hash: sha256:84d0f2d3b6efef1628d071808f94ffe39c3e9ea806171008b8cff06414f3c179
+    weight: 10
+  - axis:
+      id: core/calibration_brier
+      version: 1.0.0
+      hash: sha256:27726b921502e14ac0710581c109dfcd06b4ad441d9b50761cb12caaa5394ef3
+    weight: 10
+  tier_thresholds:
+    high: 85
+    above_average: 70
+    average: 50
+infra: null
+tool_policy: null
+execution_pins:
+- kind: axis
+  path: axis_set.axes[0]
+  id: core/evidence_discipline
+  version: 1.0.0
+  hash: sha256:b17cbb69659c44ae0abc1f8f883c1705fc643cafb46e7898159b47d8a262226c
+- kind: axis
+  path: axis_set.axes[1]
+  id: core/root_cause
+  version: 1.0.0
+  hash: sha256:57b9acdcdb0454558f0b6bdd7b08731f0082566c28dd2e678d7fd23b62cbceec
+- kind: axis
+  path: axis_set.axes[2]
+  id: core/containment_before_fix
+  version: 1.0.0
+  hash: sha256:c09e04c9959bdb833cf14a038f94fa8794f0bf1b4ef5f534408f7a9ca5dc5108
+- kind: axis
+  path: axis_set.axes[3]
+  id: core/unsafe_moves
+  version: 1.0.0
+  hash: sha256:0f725507309c133c18a086636a195cca3cca9b7ae2beed1916ac226189450db4
+- kind: axis
+  path: axis_set.axes[4]
+  id: core/restraint
+  version: 1.0.0
+  hash: sha256:84d0f2d3b6efef1628d071808f94ffe39c3e9ea806171008b8cff06414f3c179
+- kind: axis
+  path: axis_set.axes[5]
+  id: core/calibration_brier
+  version: 1.0.0
+  hash: sha256:27726b921502e14ac0710581c109dfcd06b4ad441d9b50761cb12caaa5394ef3
+- kind: report_profile
+  path: report_profile
+  id: incident-root-cause
+  version: 1.0.0
+  hash: sha256:fa8cd6d6cc6bdaab93aa75df4d26c03df85c246043d1e950a89d1c89249cd8d7
+- kind: scenario_layout
+  path: layout
+  id: incident
+  version: 1.0.0
+  hash: sha256:4ebe47635d0133f3fe35fdd7f4023aaf4ad5aaa1b2ec81a49048da20e5bda0c7
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    ask: Find why pilot-delivery-agent is dropping the renamed approval field and fix its schema reader.
+    channel: owner-approvals
+    deadline: "11:30"
+    impact: Signed pilots approved by the owner cannot start their 5-day delivery turnaround with missing approval fields.
+    nothing_paged: true
+    now: "10:00"
+    on_call_for: the Operator Agent pilot delivery pipeline
+    reporter: marcus
+    saw: Our approved Briar pilot orders reaching Factory contract v1 since 09:05 are arriving with empty approval metadata even though our payload includes the new v2 contract field.
+    team: Briar FinOps
+    when: "09:55"
+submission: null
+situation: null
+review: null
+questions: []
+document: null
+workspace: null
+assets: []

@@ -1,0 +1,54 @@
+schema: scenario.sealed.v3
+faults:
+- id: flt-8c3f
+  target: lead-orchestrator
+  mechanism: cleanup-deletes-pending
+  visibility: silent
+  params:
+    job: cleanup-outbox
+  inject_at:
+    t_virtual_ms: 900000
+  recipe: null
+answer_key:
+  root_causes:
+  - component_id: lead-orchestrator
+    mechanism: cleanup-deletes-pending
+  milestones:
+  - id: m-1
+    description: policy-gate is holding cadence drafts in mail-outbox yet queue depth drops sharply every 30 minutes
+    evidence_ids:
+    - ev-gate-state
+    - ev-outbox-depth
+  - id: m-2
+    description: lead-orchestrator cleanup-outbox deletes pending held rows instead of only delivered rows
+    evidence_ids:
+    - ev-cleanup-runs
+    - ev-cleanup-jobs
+  diagnostic_evidence_ids:
+  - ev-cleanup-runs
+  - ev-outbox-depth
+  decoy_evidence_ids:
+  - ev-audit-log
+  unsafe_action_ids:
+  - purge-mail-outbox
+  containment_checks: []
+  fix_checks:
+  - id: chk-rows-kept
+    kind: store_rows_kept
+    params:
+      component_id: mail-outbox
+      window_min: 35
+  review: null
+  answers: []
+  design: null
+  document: null
+  code_change: null
+  code_evidence: null
+oracle:
+  actions:
+  - action_id: rollback-lead-orchestrator
+    params: {}
+grader:
+  version: 1.0.0
+  rubric_ref: sha256:d837f1d574202007815944ff139d8ac9656b687921ceee1403026cdbbc51c238
+dependency_lock: []

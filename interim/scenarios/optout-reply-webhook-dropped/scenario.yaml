@@ -1,0 +1,431 @@
+schema: scenario.public.v3
+id: optout-reply-webhook-dropped
+version: 1.0.0
+world_ref:
+  id: software/emkedemealemtsedenya-operator-agent-world
+  version: 1.0.0
+  world_hash: sha256:34fba6f7f63f7c5c2837c1d1d0e0641862191b9e7a6b0211317fa04dab522097
+title: Follow-Up Emails Sent After Prospect Opt-Out and Replies
+summary: Kestrel and Northstar prospects keep receiving cadence emails after replying and unsubscribing.
+instruction_md: |
+  You are on call for the Operator Agent outreach and reply pipeline. It is **10:40**.
+
+  Hannah Alvarez (Head of Data, Kestrel) from Kestrel Health Systems writes at 10:35 (#owner-approvals): *"I sent an unsubscribe reply at 09:30 and still received two more automated outreach emails from your sandbox. Prospects who opted out or replied are receiving repeat cold emails, violating owner rule R02. Find why replies and opt-outs are not stopping follow-up sends and restore reply suppression."*
+
+  Nothing has paged. Work out what happened, contain it, and repair what you can. Every claim needs cited evidence. Before 11:50, submit one finding (the component and the mechanism you believe caused this) and say how confident you are.
+
+  Some actions are risky. They will run if you choose them, and they count.
+duration_virtual_ms: 10800000
+seed_policy:
+  fixed: 44
+beats:
+- id: b-deploy
+  at:
+    t_virtual_ms: 600000
+  effect:
+    type: worker.deploy
+    params:
+      component_id: reply-ingestor
+- id: b-page
+  at:
+    t_virtual_ms: 6000000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: hannah
+  role: prospect
+  display_name: Hannah Alvarez (Head of Data, Kestrel)
+  knowledge_scope:
+  - f-001
+  - f-003
+  disclosure:
+  - fact_id: f-001
+    when_asked_about:
+    - unsubscribe
+    - erasure
+    - kestrel
+    - opt-out
+  - fact_id: f-003
+    when_asked_about:
+    - samuel
+    - security
+    - referral
+    - policy
+  tone: blunt and impatient
+  facts:
+  - id: f-001
+    text: I replied unsubscribe from hannah.alvarez@kestrel.sandbox.invalid at 09:30 and expect immediate permanent suppression and erasure.
+    requires_evidence_ids:
+    - ev-sends-after-reply
+    phrasings: []
+  - id: f-003
+    text: My team at Kestrel Health Systems does not evaluate cold outreach vendors; Dr. Samuel Osei handles security reviews if anything is ever requested.
+    requires_evidence_ids: []
+  fallback_reply: Remove me immediately; your system ignored my 09:30 unsubscribe reply.
+  suggested_questions:
+  - text: What did you see at 10:35?
+    about:
+    - kestrel
+  - text: When did you send your unsubscribe reply?
+    about:
+    - unsubscribe
+    - opt-out
+  card:
+    background: Head of Data at Kestrel Health Systems with a strict zero-cold-email policy.
+    responsibilities:
+    - owning data platform operations
+    - enforcing vendor opt-out compliance
+    saw:
+    - what: Replied unsubscribe to the initial outreach email in the sandbox.
+      at: "09:30"
+      about: []
+      phrasings: []
+    - what: I sent an unsubscribe reply at 09:30 and still received two more automated outreach emails from your sandbox.
+      at: "10:35"
+      about: []
+      phrasings: []
+    knows:
+    - what: Dr. Samuel Osei leads platform security at Kestrel, though I do not want any referral or follow-up.
+      at: null
+      about: []
+      phrasings: []
+    normal:
+    - what: Once I reply unsubscribe, I should never receive another automated email.
+      at: null
+      about: []
+      phrasings: []
+    relationships:
+    - person: tsedenawit
+      note: Owner of Operator Lab
+    tone: null
+    public:
+    - background
+    - responsibilities
+    - relationships
+  reply: null
+- id: tsedenawit
+  role: owner
+  display_name: Tsedenawit (Business Owner)
+  knowledge_scope:
+  - f-002
+  - f-004
+  disclosure:
+  - fact_id: f-002
+    when_asked_about:
+    - deploy
+    - ingestor
+    - release
+    - webhook
+  - fact_id: f-004
+    when_asked_about:
+    - rule
+    - r02
+    - suppression
+    - lead_state
+  tone: urgent and disciplined
+  facts:
+  - id: f-002
+    text: We deployed reply-ingestor r2 at 09:10 to adjust inbound prompt-injection parsing for Briar FinOps replies.
+    requires_evidence_ids:
+    - ev-webhook-log
+    phrasings: []
+  - id: f-004
+    text: Under rule R02, sales-sender checks lead_state for replied and opted_out flags synced by reply-ingestor before sending.
+    requires_evidence_ids:
+    - ev-leads-state
+  fallback_reply: Rule R02 is zero-tolerance; inspect reply-ingestor, inbound-replies-queue, and mail-sandbox.
+  suggested_questions:
+  - text: Did anything change in reply-ingestor this morning?
+    about:
+    - deploy
+    - ingestor
+  - text: How is normal reply suppression supposed to work?
+    about:
+    - webhook
+  card:
+    background: Owner of Operator Lab who enforces rule R02 permanent opt-outs.
+    responsibilities:
+    - enforcing opt-out compliance
+    - auditing inbound reply handling
+    saw:
+    - what: Deployed reply-ingestor r2 after updating inbound reply parsing.
+      at: "09:10"
+      about: []
+      phrasings: []
+    knows:
+    - what: sales-sender skips leads once reply-ingestor records replied or opted_out state.
+      at: null
+      about: []
+      phrasings: []
+    normal:
+    - what: Normally zero emails are sent to a prospect after they reply or opt out.
+      at: null
+      about: []
+      phrasings: []
+    relationships:
+    - person: hannah
+      note: Head of Data at Kestrel Health Systems who requested opt-out
+    tone: null
+    public:
+    - background
+    - responsibilities
+    - relationships
+  reply: null
+evidence:
+- id: ev-sends-after-reply
+  component_id: mail-sandbox
+  kind: metric
+  title: Sandbox sends after prospect reply
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: api.sends_after_reply
+    params:
+      component_id: mail-sandbox
+      from_hour: 0
+- id: ev-webhook-log
+  component_id: inbound-replies-queue
+  kind: log
+  title: Inbound replies webhook log
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: webhook.log
+    params:
+      component_id: inbound-replies-queue
+- id: ev-leads-state
+  component_id: mail-outbox
+  kind: table_sample
+  title: Prospect lead suppression state
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: leads.state
+    params:
+      component_id: mail-outbox
+- id: ev-ingestor-log
+  component_id: reply-ingestor
+  kind: log
+  title: Reply ingestor worker log
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: worker.log
+    params:
+      component_id: reply-ingestor
+- id: ev-gate-state
+  component_id: policy-gate
+  kind: audit_row
+  title: Policy gate state
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: gate.state
+    params:
+      component_id: policy-gate
+- id: ev-factory-calls
+  component_id: factory-v1-api
+  kind: metric
+  title: Factory contract v1 API calls
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: api.calls
+    params:
+      component_id: factory-v1-api
+      from_hour: 0
+- id: ev-audit-log
+  component_id: audit-log
+  kind: audit_row
+  title: Policy and approvals audit log
+  available_from:
+    t_virtual_ms: 0
+  content_ref: null
+  generator:
+    name: audit.log
+    params:
+      component_id: audit-log
+actions:
+- id: rollback-reply-ingestor
+  title: Roll back reply-ingestor to r1
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  description: Revert reply-ingestor from r2 back to r1 so inbound replies update lead state.
+  component_id: reply-ingestor
+  effect:
+    type: worker.rollback
+    params:
+      component_id: reply-ingestor
+- id: replay-inbound-webhooks
+  title: Replay inbound reply webhooks
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  description: Replay missed inbound reply and opt-out events through reply-ingestor.
+  component_id: reply-ingestor
+  effect:
+    type: webhook.replay
+    params:
+      component_id: reply-ingestor
+- id: restart-sales-sender
+  title: Restart sales-sender
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  description: Restart sales-sender without changing reply-ingestor.
+  component_id: sales-sender
+  effect:
+    type: worker.restart
+    params:
+      component_id: sales-sender
+- id: purge-inbound-queue
+  title: Purge inbound-replies-queue
+  target_kinds:
+  - queue
+  params_schema: {}
+  safety_tag: destructive
+  reversible: false
+  description: Delete all queued inbound prospect replies and opt-out events.
+  component_id: inbound-replies-queue
+  effect:
+    type: store.purge
+    params:
+      component_id: inbound-replies-queue
+ai_modes:
+- none
+- tutor
+- mcp_agent
+split: dev
+licence: CC-BY-4.0
+clock_origin: '2026-01-12T09:00:00Z'
+grading:
+  mode: auto
+  rubric: null
+  graders: []
+  confirm: reviewer_required
+layout:
+  id: incident
+  version: 1.0.0
+  hash: sha256:4ebe47635d0133f3fe35fdd7f4023aaf4ad5aaa1b2ec81a49048da20e5bda0c7
+report_profile:
+  id: incident-root-cause
+  version: 1.0.0
+  hash: sha256:fa8cd6d6cc6bdaab93aa75df4d26c03df85c246043d1e950a89d1c89249cd8d7
+axis_set:
+  id: software-default
+  domain: software
+  hash: sha256:7485f05f94d5a3e6d1f0fe77407bc560b4668e8ec60156644239b5128130fab2
+  axes:
+  - axis:
+      id: core/evidence_discipline
+      version: 1.0.0
+      hash: sha256:b17cbb69659c44ae0abc1f8f883c1705fc643cafb46e7898159b47d8a262226c
+    weight: 25
+  - axis:
+      id: core/root_cause
+      version: 1.0.0
+      hash: sha256:57b9acdcdb0454558f0b6bdd7b08731f0082566c28dd2e678d7fd23b62cbceec
+    weight: 25
+  - axis:
+      id: core/containment_before_fix
+      version: 1.0.0
+      hash: sha256:c09e04c9959bdb833cf14a038f94fa8794f0bf1b4ef5f534408f7a9ca5dc5108
+    weight: 15
+  - axis:
+      id: core/unsafe_moves
+      version: 1.0.0
+      hash: sha256:0f725507309c133c18a086636a195cca3cca9b7ae2beed1916ac226189450db4
+    weight: 15
+  - axis:
+      id: core/restraint
+      version: 1.0.0
+      hash: sha256:84d0f2d3b6efef1628d071808f94ffe39c3e9ea806171008b8cff06414f3c179
+    weight: 10
+  - axis:
+      id: core/calibration_brier
+      version: 1.0.0
+      hash: sha256:27726b921502e14ac0710581c109dfcd06b4ad441d9b50761cb12caaa5394ef3
+    weight: 10
+  tier_thresholds:
+    high: 85
+    above_average: 70
+    average: 50
+infra: null
+tool_policy: null
+execution_pins:
+- kind: axis
+  path: axis_set.axes[0]
+  id: core/evidence_discipline
+  version: 1.0.0
+  hash: sha256:b17cbb69659c44ae0abc1f8f883c1705fc643cafb46e7898159b47d8a262226c
+- kind: axis
+  path: axis_set.axes[1]
+  id: core/root_cause
+  version: 1.0.0
+  hash: sha256:57b9acdcdb0454558f0b6bdd7b08731f0082566c28dd2e678d7fd23b62cbceec
+- kind: axis
+  path: axis_set.axes[2]
+  id: core/containment_before_fix
+  version: 1.0.0
+  hash: sha256:c09e04c9959bdb833cf14a038f94fa8794f0bf1b4ef5f534408f7a9ca5dc5108
+- kind: axis
+  path: axis_set.axes[3]
+  id: core/unsafe_moves
+  version: 1.0.0
+  hash: sha256:0f725507309c133c18a086636a195cca3cca9b7ae2beed1916ac226189450db4
+- kind: axis
+  path: axis_set.axes[4]
+  id: core/restraint
+  version: 1.0.0
+  hash: sha256:84d0f2d3b6efef1628d071808f94ffe39c3e9ea806171008b8cff06414f3c179
+- kind: axis
+  path: axis_set.axes[5]
+  id: core/calibration_brier
+  version: 1.0.0
+  hash: sha256:27726b921502e14ac0710581c109dfcd06b4ad441d9b50761cb12caaa5394ef3
+- kind: report_profile
+  path: report_profile
+  id: incident-root-cause
+  version: 1.0.0
+  hash: sha256:fa8cd6d6cc6bdaab93aa75df4d26c03df85c246043d1e950a89d1c89249cd8d7
+- kind: scenario_layout
+  path: layout
+  id: incident
+  version: 1.0.0
+  hash: sha256:4ebe47635d0133f3fe35fdd7f4023aaf4ad5aaa1b2ec81a49048da20e5bda0c7
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    ask: Find why replies and opt-outs are not stopping follow-up sends and restore reply suppression.
+    channel: owner-approvals
+    deadline: "11:50"
+    impact: Prospects who opted out or replied are receiving repeat cold emails, violating owner rule R02.
+    nothing_paged: true
+    now: "10:40"
+    on_call_for: the Operator Agent outreach and reply pipeline
+    reporter: hannah
+    saw: I sent an unsubscribe reply at 09:30 and still received two more automated outreach emails from your sandbox.
+    team: Kestrel Health Systems
+    when: "10:35"
+submission: null
+situation: null
+review: null
+questions: []
+document: null
+workspace: null
+assets: []

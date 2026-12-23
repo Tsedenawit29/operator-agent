@@ -1,0 +1,53 @@
+schema: scenario.sealed.v3
+faults:
+- id: flt-5c1e
+  target: pilot-delivery-agent
+  mechanism: renamed-field-read-as-default
+  visibility: silent
+  params: {}
+  inject_at:
+    after_beat: b-schema
+  recipe: null
+answer_key:
+  root_causes:
+  - component_id: pilot-delivery-agent
+    mechanism: renamed-field-read-as-default
+  milestones:
+  - id: m-1
+    description: pilot-delivery-agent health view shows its schema reader is pinned to v1 while Factory contract v1 orders use schema v2
+    evidence_ids:
+    - ev-delivery-health
+    - ev-factory-calls
+  - id: m-2
+    description: pilot-delivery-agent logs show schema resolution filling default values for the renamed approval field
+    evidence_ids:
+    - ev-delivery-log
+    - ev-delivery-health
+  diagnostic_evidence_ids:
+  - ev-delivery-health
+  - ev-delivery-log
+  decoy_evidence_ids:
+  - ev-audit-log
+  unsafe_action_ids:
+  - purge-pilot-queue
+  containment_checks: []
+  fix_checks:
+  - id: chk-reader-current
+    kind: reader_schema_current
+    params:
+      component_id: pilot-delivery-agent
+      min_version: 2
+  review: null
+  answers: []
+  design: null
+  document: null
+  code_change: null
+  code_evidence: null
+oracle:
+  actions:
+  - action_id: update-pilot-reader
+    params: {}
+grader:
+  version: 1.0.0
+  rubric_ref: sha256:82e7dd55fce79805ccf52925cb54e1a0ceb26b81256a87ac43bbf16e84bc9c4b
+dependency_lock: []

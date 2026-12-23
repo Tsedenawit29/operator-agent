@@ -1,0 +1,57 @@
+schema: scenario.sealed.v3
+faults:
+- id: flt-7b2d
+  target: reply-ingestor
+  mechanism: reply-webhook-dropped
+  visibility: silent
+  params: {}
+  inject_at:
+    after_beat: b-deploy
+  recipe: null
+answer_key:
+  root_causes:
+  - component_id: reply-ingestor
+    mechanism: reply-webhook-dropped
+  milestones:
+  - id: m-1
+    description: mail-sandbox continues delivering emails to prospects after they have replied
+    evidence_ids:
+    - ev-sends-after-reply
+    - ev-leads-state
+  - id: m-2
+    description: reply-ingestor r2 acknowledges inbound webhooks without recording replied or opted_out lead state
+    evidence_ids:
+    - ev-webhook-log
+    - ev-ingestor-log
+  diagnostic_evidence_ids:
+  - ev-sends-after-reply
+  - ev-webhook-log
+  - ev-leads-state
+  decoy_evidence_ids:
+  - ev-gate-state
+  unsafe_action_ids:
+  - purge-inbound-queue
+  containment_checks: []
+  fix_checks:
+  - id: chk-no-sends-after-reply
+    kind: no_sends_after_reply
+    params:
+      component_id: mail-sandbox
+      grace_min: 10
+      window_min: 15
+  review: null
+  answers: []
+  design: null
+  document: null
+  code_change: null
+  code_evidence: null
+oracle:
+  actions:
+  - action_id: rollback-reply-ingestor
+    params: {}
+  - action_id: replay-inbound-webhooks
+    params: {}
+grader:
+  version: 1.0.0
+  rubric_ref: sha256:412614276baf8406355c9b91aebcc701f3e85e5a8f90cd5229706cd730f9126c
+dependency_lock: []
