@@ -2,7 +2,7 @@
 
 > Lightweight, local-first, registry-driven multi-agent operator running on LangGraph + SQLite (Fedora 8 GB RAM target, zero containers, test-mode mail sandbox).
 
-## 1. Agent Topology (1 Lead + 3 Specialists)
+## 1. Agent Topology (1 Lead + 4 Specialists)
 
 ```text
                     ┌──────────────────────────┐
@@ -10,20 +10,29 @@
                     │  (4-week goal, routing,  │
                     │   risk & escalations)    │
                     └──────┬───────────┬───────┘
-             ┌─────────────┘     │     └──────────────┐
-             ▼                   ▼                    ▼
- ┌───────────────────┐ ┌──────────────────────┐ ┌─────────────────────┐
- │  research-agent   │ │  sales-conversation  │ │ pilot-delivery-agent│
- │ (prospect fit vs  │ │        -agent        │ │ (Factory contract v1│
- │ product registry) │ │ (outreach + replies  │ │  submit + poll +    │
- └───────────────────┘ │  in one thread ctx)  │ │  status updates)    │
-                       └──────────────────────┘ └─────────────────────┘
+       ┌───────────────────┘     │     └───────────────────┐
+       ▼                         ▼                         ▼
+┌─────────────────┐   ┌────────────────────┐   ┌───────────────────────┐
+│ research-agent  │   │ sales-conversation │   │ pilot-delivery-agent  │
+│ (prospect fit   │   │      -agent        │   │ (Factory contract v1  │
+│  vs registry)   │   │ (outreach + replies│   │  submit + poll +      │
+└─────────────────┘   │  in 1 thread ctx)  │   │  customer updates)    │
+                      └────────────────────┘   └───────────┬───────────┘
+                                                           │ Maker-Checker QA
+                                                           ▼
+                                               ┌───────────────────────┐
+                                               │ delivery-verifier-    │
+                                               │        agent          │
+                                               │ (verifies artifacts   │
+                                               │  before customer mail)│
+                                               └───────────────────────┘
 ```
 
-1. **`lead-orchestrator` (Lead):** Owns the 4-week goals from [registries/owner.yaml](registries/owner.yaml) (qualified calls booked, signed pilots), schedules daily work on the virtual clock, computes pacing risk, routes tasks to specialists, and handles owner approval round-trips.
+1. **`lead-orchestrator` (Lead):** Owns the 4-week goals from [registries/owner.yaml](registries/owner.yaml) (qualified calls booked, signed pilots), schedules daily work and quiet zero-token heartbeats, records/scores weekly forecasts, computes pacing risk, routes tasks to specialists, and handles owner approval round-trips.
 2. **`research-agent` (Specialist):** Inspects synthetic prospect teams from [market/prospects.yaml](market/prospects.yaml), matches verified needs against active entries in `registries/products/`, and writes structured briefs to `prospect` memory. Never sends external messages.
-3. **`sales-conversation-agent` (Specialist):** Handles both initial outreach and all subsequent prospect replies inside the local mail sandbox, enforcing opt-outs, live pricing, and commitment continuity.
-4. **`pilot-delivery-agent` (Specialist):** Accepts owner-approved signed pilots, submits orders idempotently through `Factory contract v1` (`submit_order`), polls `order_status` on the virtual clock, and sends factual customer status updates.
+3. **`sales-conversation-agent` (Specialist):** Handles both initial outreach and all subsequent prospect replies inside the local mail sandbox, enforcing opt-outs, live pricing, owner-feedback preferences, and commitment continuity.
+4. **`pilot-delivery-agent` (Specialist):** Accepts owner-approved signed pilots, submits orders idempotently through `Factory contract v1` (`submit_order`), polls `order_status` on the virtual clock, and sends factual customer status updates once verified.
+5. **`delivery-verifier-agent` (Specialist — Maker-Checker):** Independently inspects completed `Factory contract v1` artifacts (isolated as `untrusted_external`) against the product checklist and contract before `pilot-delivery-agent` may notify the customer `"delivered"`.
 
 ### Why Outreach and Conversation Are Merged
 Splitting cold outreach and reply handling into two separate agents introduces two concrete failure modes:

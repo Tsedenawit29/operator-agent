@@ -17,6 +17,7 @@ memory/*.sqlite*
 memory/*.json
 traces/*.jsonl
 traces/*.json
+traces/sim_*/
 *.db
 *.sqlite*
 

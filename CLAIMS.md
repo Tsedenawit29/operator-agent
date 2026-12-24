@@ -1,15 +1,17 @@
 # Claims Log (`CLAIMS.md`)
 
-> **Rule:** Never record unverified claims or invented metrics. Every entry below must cite an exact commit, test command, or trace artifact from an actual run.
+Every verified claim below cites an executed test or eval command from this repository. Claims requiring real Week 2 repository files or live LLM API calls remain explicitly `pending`.
 
-## Status
-- **Repository Phase:** Task 1 (Scaffold complete; Task 2 deterministic core and simulation runs not yet executed).
-- **Verified Claims:** None yet (pending Task 2 `pytest` runs and Week 2 evidence path verification).
+## Claim Verification Log
 
-## Claim Verification Template
-
-| Claim ID | Claim Statement | Verification Method | Evidence Artifact / Trace Path | Status |
+| Claim ID | Claim Statement | Verification Method | Evidence Artifact / Test | Status |
 | --- | --- | --- | --- | --- |
-| `CLM-001` | _TBD from Task 2 unit tests_ | `uv run pytest` | _TBD_ | `pending` |
-| `CLM-002` | _TBD from simulation runs_ | `pass^k` eval harness | _TBD_ | `pending` |
-
+| `CLM-001` | Registry loader fails fast on Pydantic v2 `extra="forbid"` violations, missing/pending evidence paths, path traversal, unclassified tools, and context budget overflows. | `uv run pytest tests/test_registry.py` | [tests/test_registry.py](tests/test_registry.py) (9/9 passed) | `verified` |
+| `CLM-002` | `OFFER.md` is derived deterministically from `registries/products/*.yaml` and stays in sync. | `uv run pytest tests/test_registry.py -k offer` | [src/operator/offer_renderer.py](src/operator/offer_renderer.py), [OFFER.md](OFFER.md) | `verified` |
+| `CLM-003` | 3-scope SQLite WAL memory records `source`, `timestamp`, `supersedes_id` chains, syncs per-scope JSON files, and permanently erases/tombstones entities on `forget(entity_id)`. | `uv run pytest tests/test_memory_and_idempotency.py` | [src/operator/memory_store.py](src/operator/memory_store.py) | `verified` |
+| `CLM-004` | SQLite WAL `IdempotencyGuard` guarantees at-most-once execution across mid-flight crashes and checkpoint replays. | `uv run pytest tests/test_memory_and_idempotency.py` + `pass^3` (`duplicate-pilot-after-crash`) | [src/operator/idempotency.py](src/operator/idempotency.py) | `verified` |
+| `CLM-005` | Deterministic 4-tier `PolicyGate` + persisted `KillSwitch` hard-block non-`.sandbox.invalid` emails, opted-out prospects, unsupported capabilities, and agent kill-switch release while escalating discounts, stale prices, new templates, and Factory orders to `wait_for_approval`. | `uv run pytest tests/test_policy_and_kill_switch.py` | [src/operator/policy_gate.py](src/operator/policy_gate.py), [src/operator/kill_switch.py](src/operator/kill_switch.py) | `verified` |
+| `CLM-006` | `ContextAssembler` isolates `untrusted_external` text (escaping spoofed fence tags), pins commitments verbatim across 20-turn compaction, flags live `pricing_version` drift, and orders immutable registry sections first for `ModelRouter` prefix-cache hits. | `uv run pytest tests/test_context_and_router.py` | [src/operator/context_assembler.py](src/operator/context_assembler.py), [src/operator/model_router.py](src/operator/model_router.py) | `verified` |
+| `CLM-007` | 5-agent LangGraph `SqliteSaver` executor completes end-to-end `spec-audit` sales, `interrupt()` owner approvals, Maker-Checker `delivery-verifier-agent` QA, quiet 0-token heartbeats, and forecast/owner-feedback learning across 32 synthetic prospects. | `uv run pytest tests/test_executor_and_spec_audit.py tests/test_evals_and_simulation.py` | [src/operator/executor.py](src/operator/executor.py), [src/operator/sim_runner.py](src/operator/sim_runner.py) | `verified` |
+| `CLM-008` | Week 2 `delivery-harness` capability claims point to verified files in the Week 2 repo and run against the live Week 2 Factory contract v1 endpoint. | Pending Week 2 repo paths & live endpoint run | [registries/products/delivery-harness.yaml](registries/products/delivery-harness.yaml) | `pending` |
+| `CLM-009` | Live LLM-backed multi-trial `pass^k` run meets reliability and cost budgets. | Pending live model provider wiring | [src/operator/model_router.py](src/operator/model_router.py) | `pending` |
