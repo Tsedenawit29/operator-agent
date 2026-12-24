@@ -14,8 +14,10 @@ from operator_agent.executor import OperatorExecutor
 from operator_agent.factory_adapter import FactoryContractV1Adapter
 from operator_agent.idempotency import IdempotencyGuard
 from operator_agent.kill_switch import KillSwitch
+from operator_agent.llm_client import LLMBackend, OpenRouterBackend
 from operator_agent.mail_sandbox import MailSandbox
 from operator_agent.memory_store import MemoryStore
+from operator_agent.model_router import ModelRouter, openrouter_profiles_from_env
 from operator_agent.registry import load_registries
 from operator_agent.trace_logger import TraceLogger
 from operator_agent.virtual_clock import VirtualClock
@@ -52,8 +54,10 @@ def run_four_week_simulation(
     run_dir: Path | str,
     product_ids: set[str] | None = None,
     clean: bool = True,
+    llm_backend: LLMBackend | None = None,
+    max_session_cost_usd: float = 0.25,
 ) -> SimulationSummary:
-    """Run a deterministic compressed 4-week business simulation in the local sandbox."""
+    """Run a deterministic or live-LLM compressed 4-week business simulation in the sandbox."""
     root = Path(repo_root).resolve()
     out_dir = Path(run_dir).resolve()
     if clean and out_dir.exists():
@@ -67,6 +71,12 @@ def run_four_week_simulation(
 
     trace_path = out_dir / "simulation_4w.jsonl"
     memory = MemoryStore(out_dir / "memory.db")
+    trace_logger = TraceLogger(trace_path)
+    router = ModelRouter(
+        profiles=openrouter_profiles_from_env(),
+        max_session_cost_usd=max_session_cost_usd,
+        trace_logger=trace_logger,
+    )
     executor = OperatorExecutor(
         registries=registries,
         memory_store=memory,
@@ -76,7 +86,9 @@ def run_four_week_simulation(
         factory_adapter=FactoryContractV1Adapter(out_dir / "factory.db"),
         clock=VirtualClock(),
         checkpoint_db_path=out_dir / "checkpoints.db",
-        trace_logger=TraceLogger(trace_path),
+        trace_logger=trace_logger,
+        model_router=router,
+        llm_backend=llm_backend,
     )
 
     qualified_ids: list[str] = []
@@ -392,9 +404,26 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run compressed 4-week sandbox simulation")
     parser.add_argument("--repo-root", default=".", help="Path to operator-agent repository root")
     parser.add_argument("--run-dir", default="traces/sim_4w_spec_audit", help="Output run directory")
+    parser.add_argument(
+        "--live-llm",
+        action="store_true",
+        help="Use live OpenRouter API via OPENROUTER_API_KEY (protected by --max-cost)",
+    )
+    parser.add_argument(
+        "--max-cost",
+        type=float,
+        default=0.25,
+        help="Hard USD spend cap for this simulation run (default: 0.25)",
+    )
     args = parser.parse_args()
 
-    summary = run_four_week_simulation(args.repo_root, run_dir=args.run_dir)
+    backend = OpenRouterBackend.from_env() if args.live_llm else None
+    summary = run_four_week_simulation(
+        args.repo_root,
+        run_dir=args.run_dir,
+        llm_backend=backend,
+        max_session_cost_usd=args.max_cost,
+    )
     print(json.dumps(asdict(summary), indent=2))
 
 

@@ -261,7 +261,7 @@ def test_model_router_tiered_routing_cache_hits_escalation_and_budget(tmp_path: 
     assert len(traces.read_events(trace_id="tr-cost", event_type=TraceEventType.AGENT_STEP)) == 2
 
     # Enforce spend cap cleanly.
-    router.record_usage(d_ver, input_tokens=10_000, output_tokens=10_000, trace_id="tr-cost")
+    router.record_usage(d_ver, input_tokens=50_000, output_tokens=50_000, trace_id="tr-cost")
     with pytest.raises(BudgetExceededError):
         router.route(ctx_ver, timestamp=t0 + timedelta(seconds=150))
 

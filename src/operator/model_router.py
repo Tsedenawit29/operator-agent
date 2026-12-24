@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -67,22 +68,48 @@ class UsageRecord:
 
 DEFAULT_MODEL_PROFILES: dict[ModelTier, ModelProfile] = {
     ModelTier.FAST: ModelProfile(
-        model_id="gemini-2.5-flash",
-        provider="google",
+        model_id="google/gemini-2.5-flash",
+        provider="openrouter",
         tier=ModelTier.FAST,
         input_cost_per_1m_usd=0.15,
         cached_input_cost_per_1m_usd=0.0375,
         output_cost_per_1m_usd=0.60,
     ),
     ModelTier.STRONG: ModelProfile(
-        model_id="gemini-2.5-pro",
-        provider="google",
+        model_id="openai/gpt-4.1-mini",
+        provider="openrouter",
         tier=ModelTier.STRONG,
-        input_cost_per_1m_usd=1.25,
-        cached_input_cost_per_1m_usd=0.3125,
-        output_cost_per_1m_usd=5.00,
+        input_cost_per_1m_usd=0.40,
+        cached_input_cost_per_1m_usd=0.10,
+        output_cost_per_1m_usd=1.60,
     ),
 }
+
+
+def openrouter_profiles_from_env() -> dict[ModelTier, ModelProfile]:
+    """Return budget-friendly OpenRouter model profiles with env-var overrides."""
+    fast_id = os.getenv("OPENROUTER_FAST_MODEL", DEFAULT_MODEL_PROFILES[ModelTier.FAST].model_id)
+    strong_id = os.getenv(
+        "OPENROUTER_STRONG_MODEL", DEFAULT_MODEL_PROFILES[ModelTier.STRONG].model_id
+    )
+    return {
+        ModelTier.FAST: ModelProfile(
+            model_id=fast_id,
+            provider="openrouter",
+            tier=ModelTier.FAST,
+            input_cost_per_1m_usd=0.15,
+            cached_input_cost_per_1m_usd=0.0375,
+            output_cost_per_1m_usd=0.60,
+        ),
+        ModelTier.STRONG: ModelProfile(
+            model_id=strong_id,
+            provider="openrouter",
+            tier=ModelTier.STRONG,
+            input_cost_per_1m_usd=0.40,
+            cached_input_cost_per_1m_usd=0.10,
+            output_cost_per_1m_usd=1.60,
+        ),
+    }
 
 DEFAULT_AGENT_TIERS: dict[str, ModelTier] = {
     "lead-orchestrator": ModelTier.STRONG,
@@ -183,12 +210,14 @@ class ModelRouter:
         input_tokens: int,
         output_tokens: int,
         cached_input_tokens: int | None = None,
+        actual_cost_usd: float | None = None,
+        model_id_override: str | None = None,
         timestamp: datetime | None = None,
         trace_id: str | None = None,
         thread_id: str | None = None,
         entity_id: str | None = None,
     ) -> UsageRecord:
-        """Record token consumption, compute cost, and emit trace telemetry."""
+        """Record token consumption, compute or store cost, and emit trace telemetry."""
         if input_tokens < 0 or output_tokens < 0:
             raise ValueError("Token counts must be non-negative")
 
@@ -199,10 +228,15 @@ class ModelRouter:
         )
         uncached = max(0, input_tokens - cached)
         model = decision.model
+        used_model_id = model_id_override or model.model_id
         cost = (
-            (uncached / 1_000_000) * model.input_cost_per_1m_usd
-            + (cached / 1_000_000) * model.cached_input_cost_per_1m_usd
-            + (output_tokens / 1_000_000) * model.output_cost_per_1m_usd
+            float(actual_cost_usd)
+            if actual_cost_usd is not None
+            else (
+                (uncached / 1_000_000) * model.input_cost_per_1m_usd
+                + (cached / 1_000_000) * model.cached_input_cost_per_1m_usd
+                + (output_tokens / 1_000_000) * model.output_cost_per_1m_usd
+            )
         )
         now = timestamp if timestamp is not None else datetime.now(tz=UTC)
         if now.tzinfo is None:
@@ -210,7 +244,7 @@ class ModelRouter:
 
         record = UsageRecord(
             agent_id=decision.agent_id,
-            model_id=model.model_id,
+            model_id=used_model_id,
             tier=decision.tier,
             input_tokens=input_tokens,
             cached_input_tokens=cached,
@@ -230,7 +264,7 @@ class ModelRouter:
                 thread_id=thread_id,
                 entity_id=entity_id,
                 payload={
-                    "model_id": model.model_id,
+                    "model_id": used_model_id,
                     "tier": decision.tier.value,
                     "prefix_cache_hit": decision.prefix_cache_hit,
                     "escalated": decision.escalated,
