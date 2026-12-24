@@ -281,6 +281,12 @@ class PolicyGate:
             approval_rules.append("R07")
             approval_reasons.append("price change requires explicit owner approval")
 
+        if meta.get("new_template_requested") is True or bool(
+            str(meta.get("unapproved_template_id") or "").strip()
+        ):
+            approval_rules.append("R09")
+            approval_reasons.append("new message template requires explicit owner approval")
+
         if request.action == "submit_factory_order" and limits.require_approval_for_pilot_submission:
             approval_rules.append("R09")
             approval_reasons.append("Factory pilot submission requires owner approval")

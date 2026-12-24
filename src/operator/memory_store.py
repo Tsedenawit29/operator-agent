@@ -400,3 +400,27 @@ class MemoryStore:
         }
         target.write_text(json.dumps(snapshot, indent=2, sort_keys=True), encoding="utf-8")
         return target
+
+    def sync_scope_files(self, output_dir: Path | str) -> dict[MemoryScope, Path]:
+        """Write inspectable per-scope JSON files (`prospect.json`, `system_work.json`, `business.json`)."""
+        base = Path(output_dir)
+        base.mkdir(parents=True, exist_ok=True)
+        written: dict[MemoryScope, Path] = {}
+        for scope in MemoryScope:
+            entries = [
+                entry.model_dump(mode="json") for entry in self.list_latest_by_scope(scope)
+            ]
+            path = base / f"{scope.value}.json"
+            path.write_text(json.dumps(entries, indent=2, sort_keys=True), encoding="utf-8")
+            written[scope] = path
+
+        with self._connect() as conn:
+            forgotten_rows = conn.execute(
+                "SELECT entity_id, forgotten_at, reason, source FROM forgotten_entities "
+                "ORDER BY entity_id"
+            ).fetchall()
+        (base / "forgotten_entities.json").write_text(
+            json.dumps([dict(row) for row in forgotten_rows], indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+        return written
