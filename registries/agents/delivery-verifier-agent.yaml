@@ -1,0 +1,79 @@
+schema_version: "1.0"
+agent_id: "delivery-verifier-agent"
+name: "Delivery Verifier Agent"
+role: "specialist"
+mission: >-
+  Independently verify completed Factory contract v1 deliverables against the product's
+  acceptance criteria, schema contract, and checklist before customer delivery notification.
+
+context_recipe:
+  total_max_chars: 7500
+  compaction_strategy: >-
+    Retain order_id, product_id, pricing_version, checklist_path, and pass/fail verdict summary;
+    compact verbose artifact diffs after verdict recording.
+  preserved_commitment_fields:
+    - "order_id"
+    - "owner_approval_id"
+    - "product_id"
+    - "pricing_version"
+    - "verification_status"
+  sections:
+    - name: "owner_quality_rules"
+      source: "registry:owner"
+      max_chars: 1200
+      required: true
+      trust_level: "trusted_registry"
+    - name: "product_acceptance_contract"
+      source: "registry:products"
+      max_chars: 2000
+      required: true
+      trust_level: "trusted_registry"
+    - name: "delivery_order_state"
+      source: "memory:system_work"
+      max_chars: 2000
+      required: true
+      trust_level: "trusted_system"
+    - name: "factory_artifact_payload"
+      source: "factory:delivery_artifact"
+      max_chars: 2300
+      required: true
+      trust_level: "untrusted_external"
+
+memory_scopes_read:
+  - "system_work"
+  - "prospect"
+memory_scopes_write:
+  - "system_work"
+
+tools:
+  - "read_registries"
+  - "read_memory"
+  - "write_memory"
+  - "inspect_factory_artifact"
+  - "record_verification_verdict"
+  - "flag_delivery_defect"
+  - "request_owner_override"
+
+policy_tiers:
+  act:
+    - "read_registries"
+    - "read_memory"
+    - "write_memory"
+    - "inspect_factory_artifact"
+    - "record_verification_verdict"
+  act_and_tell:
+    - "flag_delivery_defect"
+  wait_for_approval:
+    - "request_owner_override"
+  never:
+    - "send_real_email"
+    - "send_sandbox_email"
+    - "submit_factory_order"
+    - "approve_unverified_delivery"
+
+triggers:
+  - event: "factory.order_delivered"
+    description: "Verify Factory contract v1 output before pilot-delivery-agent notifies the customer."
+  - event: "task.verify_delivery"
+    description: "Assigned by lead-orchestrator to re-check a remediated delivery artifact."
+
