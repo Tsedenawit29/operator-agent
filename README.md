@@ -57,12 +57,12 @@ uv run ruff check .
 - **[LangGraph](https://github.com/langchain-ai/langgraph)** & **`langgraph-checkpoint-sqlite`** (`SqliteSaver`): Graph orchestration and durable SQLite checkpointing/crash recovery.
 - **[Pydantic v2](https://docs.pydantic.dev/)**: Strict (`extra="forbid"`) runtime schema validation.
 - **[PyYAML](https://pyyaml.org/)**: YAML registry parsing.
-- **[`uv`](https://docs.astral.sh/uv/)**, **[pytest](https://docs.pytest.org/)**, and **[Ruff](https://docs.astral.sh/ruff/)**: Lightweight Python packaging, testing, and linting.
-- **LLM models**: None required for the deterministic core (Task 2). Any future simulation LLM backend will be credited here once integrated.
+- **[`uv`](https://docs.astral.sh/uv/)**, **[pytest](https://docs.pytest.org/)**, **[httpx](https://www.python-httpx.org/)**, and **[Ruff](https://docs.astral.sh/ruff/)**: Lightweight Python packaging, HTTP client, testing, and linting.
+- **LLM models (via [OpenRouter](https://openrouter.ai/))**: Tiered routing with `google/gemini-2.5-flash` (`fast`) and `openai/gpt-4.1-mini` (`strong`) controlled by `src/operator/model_router.py` and `src/operator/llm_client.py` (with 100% deterministic offline fallback for unit tests).
 
 ### What Is Mine
-- The 4-agent operator topology (`lead-orchestrator`, `research-agent`, `sales-conversation-agent`, `pilot-delivery-agent`) and the decision to merge Outreach + Conversation into a single thread-consistent agent.
+- The 5-agent operator topology (`lead-orchestrator`, `research-agent`, `sales-conversation-agent`, `pilot-delivery-agent`, `delivery-verifier-agent`) and the decision to merge Outreach + Conversation into a single thread-consistent agent while separating independent Maker-Checker delivery verification.
 - All Pydantic v2 strict schemas (`schemas/`), YAML registries (`registries/`), owner rules (`RULES.md`), autonomy matrix (`AUTONOMY.md`), and context recipes (`CONTEXT.md`).
-- The deterministic core (`src/operator/`): fail-fast registry/evidence validator, 3-scope memory store with replacement chains (`supersedes_id`) and right-to-be-forgotten (`forget`), 4-tier policy gate + kill switch, SQLite idempotency guard, prompt-injection-isolating context assembler, local mail sandbox, mock `Factory contract v1` adapter, and virtual 4-week clock.
+- The deterministic core & runtime (`src/operator/`): fail-fast registry/evidence validator, 3-scope memory store with replacement chains (`supersedes_id`) and right-to-be-forgotten (`forget`), 4-tier policy gate + kill switch, SQLite idempotency guard, prompt-injection-isolating context assembler, cache-aware tiered model router, forecast & owner-feedback learning loop, OpenRouter backend, local mail sandbox, mock `Factory contract v1` adapter, virtual 4-week clock with quiet heartbeat, `pass^k` eval runner, and 4-week simulation driver.
 - The 32-team synthetic market dataset (`market/prospects.yaml`), owner approval script (`market/owner_approval_script.yaml`), failure-scenario eval definitions (`evals/`), and Sim Hours mapping.
 
