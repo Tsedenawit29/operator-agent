@@ -299,6 +299,13 @@ class OperatorExecutor:
     def _node_research_agent(self, state: OperatorState) -> dict[str, Any]:
         steps = list(state.get("completed_steps") or [])
         prospect_id = state["prospect_id"]
+        if self.memory_store.is_forgotten(prospect_id):
+            steps.append("research-agent:skipped_forgotten")
+            return {
+                "product_id": "",
+                "completed_steps": steps,
+                "outcome": "skipped_forgotten_prospect",
+            }
         profile = state.get("prospect_profile") or {}
         self._record_step(
             agent_id="research-agent",

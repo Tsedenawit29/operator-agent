@@ -304,3 +304,30 @@ def test_new_template_policy_gate_and_memory_scope_files_sync(tmp_path: Path) ->
     assert business_data[0]["key"] == "qualified_calls"
     assert business_data[0]["value"] == 2
 
+
+def test_trusted_registry_sections_never_truncate_for_any_agent(tmp_path: Path) -> None:
+    registries = load_registries(REPO_ROOT, strict_evidence=True, product_ids={"spec-audit"})
+    memory = MemoryStore(tmp_path / "memory.db")
+    assembler = ContextAssembler(registries=registries, memory_store=memory)
+
+    external_by_agent = {
+        "lead-orchestrator": {},
+        "research-agent": {"market:prospect_public_facts": {"role": "QA"}},
+        "sales-conversation-agent": {"sandbox_mail:thread_history": []},
+        "pilot-delivery-agent": {},
+        "delivery-verifier-agent": {"factory:delivery_artifact": {"checklist_passed": True}},
+    }
+
+    for agent_id, ext in external_by_agent.items():
+        ctx = assembler.assemble(
+            agent_id,
+            entity_id="p-10",
+            product_id="spec-audit",
+            external_inputs=ext,
+        )
+        for sec in ctx.sections:
+            if sec.trust_level == "trusted_registry":
+                assert sec.truncated is False, (
+                    f"{agent_id}.{sec.name} truncated ({sec.char_count}/{sec.max_chars})"
+                )
+

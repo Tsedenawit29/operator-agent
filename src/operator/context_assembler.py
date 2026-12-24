@@ -163,25 +163,52 @@ class ContextAssembler:
     def _render_owner_registry(self, agent: AgentRegistry) -> str:
         owner = self.registries.owner
         limits = owner.approval_limits
+        agent_rule_filters: dict[str, set[str]] = {
+            "research-agent": {"R01", "R02", "R05", "R06", "R07", "R08", "R11"},
+            "sales-conversation-agent": {
+                "R01",
+                "R02",
+                "R03",
+                "R04",
+                "R05",
+                "R06",
+                "R07",
+                "R09",
+                "R10",
+                "R11",
+                "R12",
+            },
+            "pilot-delivery-agent": {"R01", "R02", "R04", "R05", "R06", "R09", "R10"},
+            "delivery-verifier-agent": {"R01", "R05", "R06", "R09", "R11"},
+        }
         lines = [
-            f"Owner: {owner.owner_name} ({owner.business_name}) | test_mode_only={owner.test_mode_only}",
+            f"Owner: {owner.owner_name} ({owner.business_name}) | test_mode={owner.test_mode_only}",
             (
-                f"Limits: max_discount={limits.max_autonomous_discount_pct}% | "
-                f"max_spend=${limits.max_autonomous_spend_usd:.0f} | "
-                f"max_followups={limits.max_followups_per_prospect} | "
-                f"min_spacing={limits.min_hours_between_followups}h | "
+                f"Limits: discount<={limits.max_autonomous_discount_pct}% | "
+                f"spend<=${limits.max_autonomous_spend_usd:.0f} | "
+                f"followups<={limits.max_followups_per_prospect} (>={limits.min_hours_between_followups}h) | "
                 f"pilot_approval={limits.require_approval_for_pilot_submission}"
             ),
-            "Goals:",
         ]
-        for goal in owner.goals:
-            lines.append(
-                f"- {goal.id}: {goal.title} (target={goal.target_value} {goal.metric}, "
-                f"{goal.horizon_weeks}w)"
+        if agent.role == "lead":
+            lines.append("Goals:")
+            for goal in owner.goals:
+                lines.append(
+                    f"- {goal.id}: {goal.title} (target={goal.target_value} {goal.metric}, "
+                    f"{goal.horizon_weeks}w)"
+                )
+            selected_rules = owner.rules
+        else:
+            allowed_ids = agent_rule_filters.get(agent.agent_id)
+            selected_rules = (
+                [r for r in owner.rules if r.id in allowed_ids]
+                if allowed_ids is not None
+                else [r for r in owner.rules if r.scope.value in {"product", "agent"}]
             )
+
         lines.append("Rules:")
-        for rule in owner.rules:
-            lines.append(f"- {rule.id} [{rule.scope.value}]: {rule.statement}")
+        for rule in selected_rules:
+            lines.append(f"- {rule.id}: {rule.statement}")
         return "\n".join(lines)
 
     def _render_products_registry(self, product_id: str | None) -> str:
