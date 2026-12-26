@@ -15,6 +15,7 @@ memory/*.db-shm
 memory/*.db-wal
 memory/*.sqlite*
 memory/*.json
+memory/market_week/
 traces/*.jsonl
 traces/*.json
 traces/sim_*/
