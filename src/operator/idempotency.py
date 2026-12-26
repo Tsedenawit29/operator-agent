@@ -153,6 +153,7 @@ class IdempotencyGuard:
         request_payload: Any,
         entity_id: str | None = None,
         timestamp: datetime | None = None,
+        allow_retry_failed: bool = False,
     ) -> IdempotencyClaim:
         """Atomically claim `idempotency_key` as PENDING before executing a side effect."""
         if not idempotency_key.strip():
@@ -177,6 +178,21 @@ class IdempotencyGuard:
                             f"Idempotency key '{idempotency_key}' was already claimed with a "
                             "different action or request payload"
                         )
+                    if allow_retry_failed and record.status == IdempotencyStatus.FAILED:
+                        conn.execute(
+                            """
+                            UPDATE idempotency_keys
+                            SET status = ?, error_message = NULL, updated_at = ?
+                            WHERE idempotency_key = ?
+                            """,
+                            (IdempotencyStatus.PENDING.value, ts_iso, idempotency_key),
+                        )
+                        row = conn.execute(
+                            "SELECT * FROM idempotency_keys WHERE idempotency_key = ?",
+                            (idempotency_key,),
+                        ).fetchone()
+                        conn.execute("COMMIT")
+                        return IdempotencyClaim(acquired=True, record=self._row_to_record(row))
                     conn.execute("COMMIT")
                     return IdempotencyClaim(acquired=False, record=record)
 
