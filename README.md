@@ -44,7 +44,27 @@ uv run ruff check .
 ```
 
 ### Linking Week 2 Evidence Paths
-`registries/products/delivery-harness.yaml` references the Week 2 delivery harness repository. Real file paths are intentionally **not** fabricated in this scaffold; point `WEEK2_REPO_PATH` (or update `evidence_path` entries in [registries/products/delivery-harness.yaml](registries/products/delivery-harness.yaml)) to your real Week 2 repo files before running strict evidence validation.
+`registries/products/delivery-harness.yaml` references 5 verified evidence files in the Week 2 delivery harness repository (`src/contract/handlers.ts`, `src/gate/examiner.ts`, `src/deploy/deployer.ts`, `src/ledger/ledger.ts`, `src/guardrails/guard.ts`). Pass `--week2-repo /path/to/delivery-harness` (or set `WEEK2_REPO_PATH` in `.env`) to run strict dual-product validation and simulation.
+
+## Running Evaluations, 4-Week Simulation & Sim Hours Relay
+```bash
+# Run full deterministic test suite (47 tests) & linter
+uv run pytest -v
+uv run ruff check src tests
+
+# Run pass^3 failure-mode eval suite
+uv run python -m operator_agent.eval_runner --k 3 --output evals/results_pass3.json
+
+# Run compressed 4-week dual-product sandbox simulation (add --live-llm for OpenRouter)
+uv run python -m operator_agent.sim_runner \
+  --week2-repo /path/to/delivery-harness \
+  --snapshot-dir memory/submitted_sales_week \
+  --run-dir traces/sim_4w_dual \
+  --max-cost 0.25
+
+# Connect operator@1.0.0 endpoint to Sim Hours over Relay (requires .env credentials)
+uv run python -m operator_agent.simhours_relay --max-run-cost 0.80
+```
 
 ## Test-Mode Safety Guarantee
 - All prospect contacts in [market/prospects.yaml](market/prospects.yaml) are synthetic and use RFC 2606 `.sandbox.invalid` addresses.
