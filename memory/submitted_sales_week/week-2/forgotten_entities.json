@@ -1,0 +1,9 @@
+[
+  {
+    "entity_id": "p-05",
+    "forgotten_at": "2026-01-12T09:00:00+00:00",
+    "reason": "prospect_inbound_opt_out",
+    "source": "agent:sales-conversation-agent",
+    "deleted_entries_count": 7
+  }
+]

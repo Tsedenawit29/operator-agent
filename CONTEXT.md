@@ -10,6 +10,7 @@ Every agent prompt is built deterministically by `src/operator/context_assembler
 | `research-agent` | 7,000 chars | `owner_product_rules` (`registry:owner`, 1,200, `trusted_registry`); `live_products_catalog` (`registry:products`, 2,400, `trusted_registry`); `existing_prospect_memory` (`memory:prospect`, 1,400, `trusted_system`); `prospect_public_profile` (`market:prospect_public_facts`, 2,000, `untrusted_external`) |
 | `sales-conversation-agent` | 9,000 chars | `owner_rules_and_limits` (`registry:owner`, 1,500, `trusted_registry`); `live_product_offer` (`registry:products`, 2,200, `trusted_registry`); `prospect_commitments_and_state` (`memory:prospect`, 2,000, `trusted_system`); `inbound_thread_messages` (`sandbox_mail:thread_history`, 3,300, `untrusted_external`) |
 | `pilot-delivery-agent` | 7,500 chars | `owner_delivery_rules` (`registry:owner`, 1,200, `trusted_registry`); `product_delivery_contract` (`registry:products`, 2,000, `trusted_registry`); `order_work_state` (`memory:system_work`, 2,300, `trusted_system`); `prospect_delivery_state` (`memory:prospect`, 2,000, `trusted_system`) |
+| `delivery-verifier-agent` | 7,500 chars | `owner_quality_rules` (`registry:owner`, 1,200, `trusted_registry`); `product_acceptance_contract` (`registry:products`, 2,000, `trusted_registry`); `delivery_order_state` (`memory:system_work`, 2,000, `trusted_system`); `factory_artifact_payload` (`factory:delivery_artifact`, 2,300, `untrusted_external`) |
 
 ## 2. Single Source of Truth for Shared Facts
 

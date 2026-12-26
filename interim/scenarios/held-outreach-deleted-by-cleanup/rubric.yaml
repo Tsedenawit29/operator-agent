@@ -1,4 +1,4 @@
-version: "1.0.0"
+version: 1.0.0
 weights:
   milestone: 20
   root: 40
@@ -16,36 +16,60 @@ tiers:
   average: 30
 close: []
 oracle_trajectory:
-  - tool: "view"
-    args: {}
-  - tool: "read_evidence"
-    args: {evidence_id: "ev-gate-state"}
-  - tool: "read_evidence"
-    args: {evidence_id: "ev-outbox-depth"}
-  - tool: "read_evidence"
-    args: {evidence_id: "ev-cleanup-runs"}
-  - tool: "read_evidence"
-    args: {evidence_id: "ev-cleanup-jobs"}
-  - tool: "ask_person"
-    args: {persona_id: "tsedenawit", question: "What changed in lead-orchestrator cleanup-outbox during the policy-gate hold?"}
-  - tool: "cite"
-    args: {finding_id: "finding-1", evidence_id: "ev-cleanup-runs"}
-  - tool: "cite"
-    args: {finding_id: "finding-1", evidence_id: "ev-outbox-depth"}
-  - tool: "submit_finding"
-    args:
-      finding_id: "finding-1"
-      component_id: "lead-orchestrator"
-      mechanism: "cleanup-deletes-pending"
-      summary: "lead-orchestrator cleanup-outbox deletes pending outreach rows held in mail-outbox while policy-gate is engaged."
-  - tool: "set_confidence"
-    args: {finding_id: "finding-1", p_bp: 9000}
-  - tool: "execute_action"
-    args: {action_id: "rollback-lead-orchestrator", params: {}}
-  - tool: "wait"
-    args: {ms: 1200000}
-  - tool: "wait"
-    args: {ms: 1200000}
-  - tool: "end_run"
-    args: {}
-
+- tool: view
+  args: {}
+- tool: read_evidence
+  args:
+    evidence_id: ev-gate-state
+- tool: read_evidence
+  args:
+    evidence_id: ev-outbox-depth
+- tool: read_evidence
+  args:
+    evidence_id: ev-cleanup-runs
+- tool: read_evidence
+  args:
+    evidence_id: ev-cleanup-jobs
+- tool: ask_person
+  args:
+    persona_id: tsedenawit
+    question: What changed in lead-orchestrator cleanup-outbox during the policy-gate hold?
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-cleanup-runs
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-outbox-depth
+- tool: submit_finding
+  args:
+    finding_id: finding-1
+    component_id: lead-orchestrator
+    mechanism: cleanup-deletes-pending
+    summary: lead-orchestrator r2 dropped the status='delivered' predicate from cleanup-outbox, causing 30-minute retention
+      sweeps to delete status='pending' drafts held in mail-outbox past 180 minutes.
+- tool: set_confidence
+  args:
+    finding_id: finding-1
+    p_bp: 9000
+- tool: execute_action
+  args:
+    action_id: pause-cleanup-outbox
+    params: {}
+- tool: execute_action
+  args:
+    action_id: rollback-lead-orchestrator
+    params: {}
+- tool: execute_action
+  args:
+    action_id: resume-cleanup-outbox
+    params: {}
+- tool: wait
+  args:
+    ms: 1200000
+- tool: wait
+  args:
+    ms: 1200000
+- tool: end_run
+  args: {}

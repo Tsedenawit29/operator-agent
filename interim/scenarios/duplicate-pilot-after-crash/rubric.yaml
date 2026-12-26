@@ -23,10 +23,13 @@ oracle_trajectory:
     evidence_id: ev-lead-runs
 - tool: read_evidence
   args:
-    evidence_id: ev-lead-jobs
+    evidence_id: ev-registry-calls
 - tool: read_evidence
   args:
-    evidence_id: ev-registry-calls
+    evidence_id: ev-pilot-depth
+- tool: read_evidence
+  args:
+    evidence_id: ev-lead-jobs
 - tool: ask_person
   args:
     persona_id: tsedenawit
@@ -44,14 +47,23 @@ oracle_trajectory:
     finding_id: finding-1
     component_id: lead-orchestrator
     mechanism: job-overlap-without-lock
-    summary: lead-orchestrator r2 dropped the single-flight lock on refresh-catalog so overlapping sync runs hammer product-registry-api concurrently.
+    summary: lead-orchestrator r2 dropped the SQLite WAL BEGIN IMMEDIATE job_leases lock on refresh-catalog, causing overlapping
+      cron runs that hammer product-registry-api concurrently.
 - tool: set_confidence
   args:
     finding_id: finding-1
     p_bp: 9000
 - tool: execute_action
   args:
+    action_id: pause-refresh-catalog
+    params: {}
+- tool: execute_action
+  args:
     action_id: rollback-lead-orchestrator
+    params: {}
+- tool: execute_action
+  args:
+    action_id: resume-refresh-catalog
     params: {}
 - tool: wait
   args:

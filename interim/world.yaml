@@ -1,6 +1,6 @@
 schema: "world.v3"
 id: "software/operator-agent-world"
-version: "1.0.0"
+version: "1.0.2"
 title: "Operator Agent World"
 summary: >-
   Registry-driven multi-agent operator running on LangGraph and SQLite on an 8 GB
@@ -220,10 +220,10 @@ components:
           keep_min: 180
           store: "mail-outbox"
       card:
-        purpose: "Owns the 4-week qualified-calls and signed-pilots goals, schedules daily tasks, refreshes product catalog state, and routes owner approvals."
+        purpose: "Owns the 4-week goals, refreshes product catalog snapshots from product-registry-api into memory-checkpoint-db every 10m under a SQLite WAL single-flight lease (job_leases, 10m TTL), and runs cleanup-outbox every 30m to delete only status='delivered' rows older than 180m."
         owner: "Tsedenawit (Operator Lead)"
-        schedule: "Refreshes product catalog every 10m; cleans delivered outbox rows every 30m."
-        quirks: ["Escalates wait_for_approval items to owner-approvals-hub and never sends external mail directly."]
+        schedule: "refresh-catalog every 10m (BEGIN IMMEDIATE lease); cleanup-outbox every 30m (status='delivered' AND age > 180m)."
+        quirks: ["Must never delete status='pending' rows held by policy-gate; context-assembler reads its cached catalog snapshot for sales-drafter."]
 
   - id: "research-agent"
     title: "Research Agent"
@@ -269,10 +269,10 @@ components:
         company: ["Northstar Logistics Tech", "Kestrel Health Systems", "Briar FinOps", "Harbor Robotics Lab"]
         signal: ["flaky eval scripts", "schema typo regression", "webhook crash duplicates", "telemetry schema freeze"]
       card:
-        purpose: "Drafts both initial outreach and thread replies in one unified context using live product-registry-api terms and routes them into mail-outbox."
+        purpose: "Drafts both initial outreach and thread replies in one unified context using catalog pricing assembled by context-assembler from the snapshot maintained by lead-orchestrator, then enqueues rows into mail-outbox."
         owner: "Tsedenawit (Sales Conversation)"
-        schedule: "Triggered on qualified research briefs and inbound prospect replies."
-        quirks: ["Merges outreach and conversation so first touch and replies share the same commitment state and pricing_version."]
+        schedule: "Triggered on qualified research briefs and inbound simulated-prospect replies."
+        quirks: ["Merges outreach and conversation so first touch and replies share the same commitment state and pricing_version snapshot."]
 
   - id: "mail-outbox"
     title: "Mail Outbox"
@@ -315,10 +315,10 @@ components:
         channel: ["email"]
       lead_state: ["replied", "opted_out"]
       card:
-        purpose: "Consumes approved outbound rows from mail-outbox, checks policy-gate and lead_state (replied/opted_out), and delivers to mail-sandbox."
+        purpose: "Consumes rows from mail-outbox, evaluates policy-gate attribute holds (holds: {source: ['cadence']}) and pre-send suppression state (lead_state NOT IN ('replied','opted_out')) in memory-checkpoint-db, then dispatches to local mail-sandbox."
         owner: "Tsedenawit (Sales Conversation)"
         schedule: "Continuous polling (up to 10 messages/min)."
-        quirks: ["Skips any lead marked replied or opted_out and respects policy-gate holds."]
+        quirks: ["Only holds rows matching policy-gate's exact source attribute predicate; skips leads marked replied or opted_out before delivery."]
 
   - id: "reply-ingestor"
     title: "Inbound Reply & Opt-Out Ingestor"
@@ -338,10 +338,10 @@ components:
             ratio_bp: 2500
             attrs: {source: "reply", channel: "email", type: "followup"}
       card:
-        purpose: "Processes inbound prospect replies and opt-out webhooks from inbound-replies-queue, updating lead_state and triggering follow-ups."
+        purpose: "Consumes at-least-once inbound reply and opt-out webhooks from inbound-replies-queue, deduplicates by event_id, durably writes replied/opted_out lead_state to memory-checkpoint-db before returning HTTP 200 ACK, and queues follow-ups."
         owner: "Tsedenawit (Sales Conversation)"
-        schedule: "Continuous webhook consumer."
-        quirks: ["Must persist replied and opted_out flags before acknowledging inbound webhooks."]
+        schedule: "Continuous webhook consumer with event_id idempotency."
+        quirks: ["Returning HTTP 200 before persisting lead_state causes mail-sandbox to stop retrying while sales-sender keeps emailing suppressed simulated prospects."]
 
   - id: "pilot-orders-queue"
     title: "Approved Pilot Orders Queue"
@@ -395,25 +395,27 @@ components:
       team: "operator-agent"
       stat: "budgeted recipes + fencing"
       card:
-        purpose: "Builds bounded per-agent prompts strictly from agent-registry context_recipes, pins structured commitments, and wraps untrusted_external text."
+        purpose: "Builds bounded per-agent prompts strictly from agent-registry context_recipes, injects the latest pricing_version snapshot refreshed by lead-orchestrator in memory-checkpoint-db, pins commitments, and wraps untrusted_external text."
         owner: "Tsedenawit (Context Architecture)"
         schedule: "Invoked synchronously before every agent reasoning turn."
-        quirks: ["Pulls live pricing from product-registry-api on every turn and isolates inbound replies in data delimiters."]
+        quirks: ["Depends on lead-orchestrator's 10m refresh-catalog snapshot for current catalog pricing and isolates inbound replies in data delimiters."]
 
   - id: "memory-checkpoint-db"
     title: "Memory & Checkpoint SQLite Store"
     fidelity: "simulated"
-    use: {type: "builtin", ref: "builtin/postgres@1"}
+    use: {type: "builtin", ref: "builtin/table@1"}
     layout: {col: 3, row: 1}
     props:
       ports: [{id: "in", direction: "in"}, {id: "out", direction: "out"}]
       team: "operator-agent"
-      stat: "SqliteSaver + 3-scope memory"
+      stat: "SQLite WAL + SqliteSaver + leases"
+      source: "cost-and-secrets-store"
+      partitioned_by: "hour"
       card:
-        purpose: "Local SQLite storage for LangGraph SqliteSaver checkpoints, pipeline records, and 3-scope memory (prospect, system_work, business) with supersedes_id and forget(entity_id)."
+        purpose: "Local SQLite WAL database storing LangGraph SqliteSaver checkpoints, 3-scope memory (prospect, system_work, business), cached product-catalog snapshots, lead_state suppression flags, and single-flight job_leases locks."
         owner: "Tsedenawit (Persistence)"
-        schedule: "Transactional writes per step; commits checkpoints after node completion."
-        quirks: ["Runs locally on 8 GB RAM Fedora without external database containers."]
+        schedule: "Transactional SQLite WAL writes per step with BEGIN IMMEDIATE single-flight leases."
+        quirks: ["Runs locally on 8 GB RAM Fedora with zero external database containers or PostgreSQL servers."]
 
   - id: "agent-registry"
     title: "Agent Registry & Runbooks"
@@ -435,6 +437,20 @@ components:
           lines:
             - "All side effects check PolicyGate (act, act_and_tell, wait_for_approval, never), KillSwitch, and SQLite IdempotencyGuard before executing."
             - "Opt-outs and non-.sandbox.invalid addresses are hard-blocked (tier=never)."
+        - id: "kb-mechanics"
+          title: "Operational Runbooks & Contract Semantics"
+          lines:
+            - "SQLite WAL leasing (PRAGMA journal_mode=WAL, BEGIN IMMEDIATE): refresh-catalog acquires an exclusive row in job_leases(job_name PRIMARY KEY, owner_pid, expires_at) with 10m TTL before calling product-registry-api."
+            - "Background read-through catalog cache: refresh-catalog fetches product-registry-api every 10m into SQLite catalog_snapshots; context-assembler injects that local snapshot into sales-drafter prompts (healthy baseline: 2 upstream calls/10m, age < 15m)."
+            - "Transactional Outbox retention: mail-outbox rows transition through status='pending' (queued/held), status='approved_pending' (owner-cleared, waiting send), and status='delivered'; cleanup-outbox must sweep strictly WHERE status='delivered' AND updated_at < now - 180m so held and approved pending rows are never deleted."
+            - "Policy gate attribute-predicate holds: when engaged=1, policy-gate instructs sales-sender's dequeue filter to hold automated bulk rows matching attrs.source='cadence' while permitting 1:1 source='reply' threads, following standard message-attribute gating."
+            - "Webhook at-least-once delivery & suppression policy: mail-sandbox retries webhooks with exponential backoff until HTTP 200 ACK; reply-ingestor deduplicates by event_id and commits lead_state before returning HTTP 200. Ordinary replies (lead_state='replied') pause automated cadence follow-ups while permitting 1:1 replies; opt-outs (lead_state='opted_out') permanently block all outbound email and trigger rule R02 erasure."
+            - "Async HTTP 202 intake & schema evolution: context-assembler publishes factory-pilot-order payloads under schema v2 (renaming approval_id to owner_approval_id). Following RFC 9110 HTTP 202 Accepted async job-intake semantics, factory-v1-api validates JSON syntax, returns 202 immediately, and parks missing/default owner_approval_id orders in awaiting_approval_metadata."
+        - id: "kb-alerting"
+          title: "Alerting Rules & Silent-Failure Boundaries"
+          lines:
+            - "Pager alerts fire only on HTTP 5xx error rates > 1% or dead-letter queue depth > 0; silent logic stalls (HTTP 202 awaiting_approval_metadata, HTTP 200 dropped webhook commits, cache-hit cron ok runs) do not page automatically."
+            - "On-call responders must inspect freshness, per-source outbox/sandbox breakdowns, cron run logs vs upstream API volume, and worker health/schema-reader views."
       card:
         purpose: "Stores validated YAML definitions for all four agents (context_recipe, memory_scopes, tools, policy_tiers, triggers) and operational runbooks."
         owner: "Tsedenawit (Registries)"
@@ -508,7 +524,7 @@ components:
         purpose: "Week 2 delivery harness execution channel exposing Factory contract v1 (submit_order, order_status) for delivery-harness-pilot-v1 and spec-audit-v1."
         owner: "Tsedenawit (Delivery Harness)"
         schedule: "On-demand order submission; polled every 12 virtual hours."
-        quirks: ["Rejects orders missing owner_approval_id or required_input_fields; expects exactly-once submission per approval."]
+        quirks: ["Accepts v2 JSON payloads with HTTP 202 and parks orders with blank/default owner_approval_id in awaiting_approval_metadata rather than failing with 5xx, so schema-reader drift causes silent stalls instead of error-rate pages."]
 
   - id: "policy-gate"
     title: "Policy Gate & Kill Switch"
@@ -524,10 +540,10 @@ components:
         source: ["cadence"]
       target: "sales-sender"
       card:
-        purpose: "Deterministic 4-tier policy gate (act, act_and_tell, wait_for_approval, never) and persisted kill switch controlling outbound cadence and side effects."
+        purpose: "Deterministic 4-tier policy gate (act, act_and_tell, wait_for_approval, never) and persisted kill switch enforcing attribute-based holds (holds: {source: ['cadence']}) inside sales-sender's dequeue predicate."
         owner: "Tsedenawit (Autonomy & Control)"
         schedule: "Evaluated synchronously before every outbound message and Factory order."
-        quirks: ["When engaged=1, holds matching rows in mail-outbox; opt-outs and non-.sandbox.invalid domains are always tier=never."]
+        quirks: ["When engaged=1, holds only rows matching its source attribute predicate in mail-outbox; mislabelled source rows bypass the hold unless fixed upstream."]
 
   - id: "mail-sandbox"
     title: "Local Mail Sandbox"
@@ -545,10 +561,10 @@ components:
         reply_lag_min: 5
         bounce_bp: 200
       card:
-        purpose: "Test-mode-only local email sandbox simulating delivery and prospect replies for Northstar, Kestrel, Briar, and Harbor (.sandbox.invalid addresses only)."
+        purpose: "Local test-mode evaluation harness simulating synthetic B2B buyer personas (Northstar, Kestrel, Briar, Harbor on .sandbox.invalid only) and emitting at-least-once reply/opt-out webhooks with event_id deduplication."
         owner: "Tsedenawit (Sandbox Market)"
-        schedule: "Instant local delivery; simulated prospect replies arrive ~5m later."
-        quirks: ["Zero real emails, zero real SMTP credentials, zero real PII."]
+        schedule: "Instant local sandbox dispatch; simulated persona replies arrive ~5m later via webhook with retry until HTTP 200 ACK."
+        quirks: ["Strictly synthetic evaluation personas on .sandbox.invalid; zero real external prospects, zero SMTP credentials, zero real PII."]
 
   - id: "inbound-replies-queue"
     title: "Inbound Prospect Replies Queue"
@@ -810,3 +826,13 @@ connectors:
     to: {component: "cost-and-secrets-store", port: "in"}
     kind: "batch"
     protocol: "file"
+  - id: "c-lead-to-memory"
+    from: {component: "lead-orchestrator", port: "out"}
+    to: {component: "memory-checkpoint-db", port: "in"}
+    kind: "stream"
+    protocol: "sql"
+  - id: "c-sender-to-memory"
+    from: {component: "sales-sender", port: "out"}
+    to: {component: "memory-checkpoint-db", port: "in"}
+    kind: "query"
+    protocol: "sql"

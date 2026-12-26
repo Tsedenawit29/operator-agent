@@ -23,10 +23,16 @@ oracle_trajectory:
     evidence_id: ev-delivery-health
 - tool: read_evidence
   args:
-    evidence_id: ev-delivery-log
+    evidence_id: ev-factory-calls
 - tool: read_evidence
   args:
-    evidence_id: ev-factory-calls
+    evidence_id: ev-pilot-depth
+- tool: read_evidence
+  args:
+    evidence_id: ev-gate-state
+- tool: read_evidence
+  args:
+    evidence_id: ev-delivery-log
 - tool: ask_person
   args:
     persona_id: tsedenawit
@@ -44,7 +50,8 @@ oracle_trajectory:
     finding_id: finding-1
     component_id: pilot-delivery-agent
     mechanism: renamed-field-read-as-default
-    summary: pilot-delivery-agent stayed pinned to schema reader v1 after Factory contract v1 upgraded to v2, causing it to fill empty defaults for the renamed approval field.
+    summary: pilot-delivery-agent stayed pinned to schema reader v1 after context-assembler released v2 (renaming approval_id
+      to owner_approval_id), emitting default 'none' that Factory contract v1 accepts with HTTP 202 and parks in awaiting_approval_metadata.
 - tool: set_confidence
   args:
     finding_id: finding-1
@@ -52,6 +59,10 @@ oracle_trajectory:
 - tool: execute_action
   args:
     action_id: update-pilot-reader
+    params: {}
+- tool: execute_action
+  args:
+    action_id: restart-pilot-delivery
     params: {}
 - tool: wait
   args:
