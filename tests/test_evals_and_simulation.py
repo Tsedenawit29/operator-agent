@@ -40,3 +40,28 @@ def test_four_week_compressed_simulation_hits_pilot_goal_safely(tmp_path: Path) 
     for scope_file in summary.memory_scope_files.values():
         assert Path(scope_file).is_file()
 
+
+def test_four_week_dual_product_simulation_with_week2_evidence(tmp_path: Path) -> None:
+    week2 = tmp_path / "week2-harness"
+    for rel_path in (
+        "src/contract/handlers.ts",
+        "src/gate/examiner.ts",
+        "src/deploy/deployer.ts",
+        "src/ledger/ledger.ts",
+        "src/guardrails/guard.ts",
+    ):
+        target = week2 / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("// verified week2 evidence\n", encoding="utf-8")
+
+    summary = run_four_week_simulation(
+        REPO_ROOT,
+        run_dir=tmp_path / "sim_dual",
+        week2_repo_root=week2,
+    )
+    assert summary.product_scope == "delivery-harness,spec-audit"
+    assert summary.prospects_evaluated == 32
+    assert summary.qualified_prospects >= 20
+    assert summary.pilots_submitted == 2
+    assert summary.pilots_verified_and_delivered == 2
+

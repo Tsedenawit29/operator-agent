@@ -732,6 +732,11 @@ class OperatorExecutor:
             "product_id": product_id,
             "prospect_id": prospect_id,
             "spec_bundle_ref": spec_ref,
+            "repository_spec": str(handoff.get("repository_spec") or spec_ref),
+            "acceptance_criteria": str(
+                handoff.get("acceptance_criteria")
+                or f"Contract checks and verification gate pass for {product.name}"
+            ),
             "pricing_version": product.pricing_version,
         }
         if state.get("owner_approval_id"):

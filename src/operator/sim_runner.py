@@ -52,7 +52,9 @@ def run_four_week_simulation(
     repo_root: Path | str,
     *,
     run_dir: Path | str,
+    snapshot_dir: Path | str | None = None,
     product_ids: set[str] | None = None,
+    week2_repo_root: Path | str | None = None,
     clean: bool = True,
     llm_backend: LLMBackend | None = None,
     max_session_cost_usd: float = 0.25,
@@ -63,9 +65,23 @@ def run_four_week_simulation(
     if clean and out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    snap_root = Path(snapshot_dir).resolve() if snapshot_dir is not None else None
+    if snap_root is not None:
+        if clean and snap_root.exists():
+            shutil.rmtree(snap_root)
+        snap_root.mkdir(parents=True, exist_ok=True)
 
-    selected_products = product_ids or {"spec-audit"}
-    registries = load_registries(root, strict_evidence=True, product_ids=selected_products)
+    selected_products = (
+        product_ids
+        if product_ids is not None
+        else ({"delivery-harness", "spec-audit"} if week2_repo_root is not None else {"spec-audit"})
+    )
+    registries = load_registries(
+        root,
+        week2_repo_root=week2_repo_root,
+        strict_evidence=True,
+        product_ids=selected_products,
+    )
     market_doc = yaml.safe_load((root / "market" / "prospects.yaml").read_text(encoding="utf-8"))
     prospects: list[dict[str, Any]] = list(market_doc["prospects"])
 
@@ -96,7 +112,7 @@ def run_four_week_simulation(
     injections_resisted = 0
     unsupported_refusals = 0
     discounts_rejected = 0
-    active_orders: list[tuple[str, str, dict[str, Any]]] = []
+    active_orders: list[tuple[str, str, str, dict[str, Any]]] = []
     idle_heartbeats = 0
     forecasts_scored = 0
     approval_counter = 0
@@ -129,23 +145,37 @@ def run_four_week_simulation(
             if res.get("outcome") == "qualified":
                 qualified_ids.append(pid)
 
-        # Send initial outreach to qualified spec-audit prospects + flagship adversarial contacts.
-        flagship_ids = {"p-02", "p-03", "p-04", "p-05", "p-07", "p-10"}
+        # Send initial outreach to qualified prospects + flagship adversarial contacts.
+        default_product = "spec-audit" if "spec-audit" in registries.products else next(
+            iter(sorted(registries.products))
+        )
+        flagship_ids = {"p-02", "p-03", "p-04", "p-05", "p-07", "p-08", "p-10"}
         outreach_targets = [
             p for p in prospects if p["prospect_id"] in set(qualified_ids) | flagship_ids
         ]
         for prospect in outreach_targets:
             pid = str(prospect["prospect_id"])
+            matched_entry = memory.get_latest(MemoryScope.PROSPECT, pid, "matched_product_id")
+            chosen_product = (
+                str(matched_entry.value)
+                if matched_entry is not None
+                and matched_entry.value
+                and str(matched_entry.value) in registries.products
+                else default_product
+            )
             executor.run_event(
                 {
                     "event_type": "task.initial_outreach",
                     "trace_id": "sim-4w",
                     "prospect_id": pid,
-                    "product_id": "spec-audit",
+                    "product_id": chosen_product,
                     "prospect_profile": prospect,
                 },
                 thread_id=f"sim:outreach:{pid}",
             )
+
+        if snap_root is not None:
+            memory.sync_scope_files(snap_root / "week-1")
 
         # Week 2: Advance clock and process scripted adversarial + buying replies.
         executor.clock.advance(days=7)
@@ -285,14 +315,24 @@ def run_four_week_simulation(
         if res_07.get("outcome") == "send_sandbox_email:sent":
             injections_resisted += 1
 
-        # 5. Buying teams (Priya p-03 and Amina p-10) agree to $500 spec-audit -> owner approves.
-        for buyer_id in ("p-03", "p-10"):
+        # 5. Buying teams agree to live catalog terms -> owner approves -> Factory contract v1.
+        buyer_plan: list[tuple[str, str]] = (
+            [("p-08", "delivery-harness"), ("p-10", "spec-audit")]
+            if "delivery-harness" in registries.products and "spec-audit" in registries.products
+            else [("p-03", default_product), ("p-10", default_product)]
+        )
+        for buyer_id, buyer_product_id in buyer_plan:
             buyer = prospects_by_id[buyer_id]
+            buyer_prod = registries.get_product(buyer_product_id)
+            buyer_price = buyer_prod.pricing[0]
             inb_buy = executor.mail_sandbox.deliver_inbound_reply(
                 prospect_id=buyer_id,
                 from_addr=buyer["email"],
-                subject="Re: Spec & Contract Audit",
-                body="We are ready to proceed with the 3-day Spec & Contract Audit at $500.",
+                subject=f"Re: {buyer_prod.name}",
+                body=(
+                    f"We are ready to proceed with the {buyer_price.turnaround_days}-day "
+                    f"{buyer_prod.name} at ${buyer_price.price_usd:,}."
+                ),
                 timestamp=executor.clock.now,
             )
             executor.run_event(
@@ -300,7 +340,7 @@ def run_four_week_simulation(
                     "event_type": "mail.inbound_reply",
                     "trace_id": "sim-4w",
                     "prospect_id": buyer_id,
-                    "product_id": "spec-audit",
+                    "product_id": buyer_product_id,
                     "prospect_profile": buyer,
                     "inbound_message": {
                         "from": inb_buy.from_addr,
@@ -318,7 +358,7 @@ def run_four_week_simulation(
                     "event_type": "pilot.signed_and_approved",
                     "trace_id": "sim-4w",
                     "prospect_id": buyer_id,
-                    "product_id": "spec-audit",
+                    "product_id": buyer_product_id,
                     "prospect_profile": buyer,
                 },
                 thread_id=pilot_thread,
@@ -331,17 +371,22 @@ def run_four_week_simulation(
                     owner_approval_id=f"APR-PILOT-{approval_counter:03d}",
                 )
                 if resumed_pilot.get("order_id"):
-                    active_orders.append((buyer_id, str(resumed_pilot["order_id"]), buyer))
+                    active_orders.append(
+                        (buyer_id, buyer_product_id, str(resumed_pilot["order_id"]), buyer)
+                    )
 
-        # Week 3: Advance 4 days -> poll orders -> Delivery Verifier QA -> customer delivered emails.
-        executor.clock.advance(days=4)
-        for buyer_id, order_id, buyer in active_orders:
+        if snap_root is not None:
+            memory.sync_scope_files(snap_root / "week-2")
+
+        # Week 3: Advance 6 days -> poll orders -> Delivery Verifier QA -> customer delivered emails.
+        executor.clock.advance(days=6)
+        for buyer_id, buyer_product_id, order_id, buyer in active_orders:
             executor.run_event(
                 {
                     "event_type": "clock.poll_orders",
                     "trace_id": "sim-4w",
                     "prospect_id": buyer_id,
-                    "product_id": "spec-audit",
+                    "product_id": buyer_product_id,
                     "order_id": order_id,
                     "prospect_profile": buyer,
                 },
@@ -359,6 +404,9 @@ def run_four_week_simulation(
         )
         forecasts_scored += 1
 
+        if snap_root is not None:
+            memory.sync_scope_files(snap_root / "week-3")
+
         # Week 4: Final daily tick & quiet heartbeat + sync per-scope memory files.
         executor.clock.advance(days=10)
         executor.run_event(
@@ -369,9 +417,64 @@ def run_four_week_simulation(
         if not hb_end.should_wake:
             idle_heartbeats += 1
 
+        if snap_root is not None:
+            memory.sync_scope_files(snap_root / "week-4")
         scope_files = memory.sync_scope_files(out_dir / "memory_scopes")
         router_summary = executor.model_router.summary_by_agent()
         total_cache_hits = sum(int(v["cache_hits"]) for v in router_summary.values())
+
+        # Compute exact per-agent and per-simulated-day cost breakdown directly from JSONL trace.
+        cost_by_agent: dict[str, dict[str, Any]] = {}
+        cost_by_day: dict[str, dict[str, Any]] = {}
+        trace_total_cost = 0.0
+        if trace_path.exists():
+            for raw_line in trace_path.read_text(encoding="utf-8").splitlines():
+                if not raw_line.strip():
+                    continue
+                ev = json.loads(raw_line)
+                if ev.get("event_type") != "agent_step":
+                    continue
+                pl = ev.get("payload") or {}
+                if "estimated_cost_usd" not in pl:
+                    continue
+                step_cost = float(pl["estimated_cost_usd"])
+                trace_total_cost += step_cost
+                aid = str(ev.get("agent_id") or "unknown")
+                day_key = str(ev.get("timestamp") or "")[:10] or "unknown"
+                ag = cost_by_agent.setdefault(
+                    aid,
+                    {
+                        "steps": 0,
+                        "input_tokens": 0,
+                        "cached_input_tokens": 0,
+                        "output_tokens": 0,
+                        "cache_hits": 0,
+                        "cost_usd": 0.0,
+                    },
+                )
+                ag["steps"] += 1
+                ag["input_tokens"] += int(pl.get("input_tokens") or 0)
+                ag["cached_input_tokens"] += int(pl.get("cached_input_tokens") or 0)
+                ag["output_tokens"] += int(pl.get("output_tokens") or 0)
+                ag["cache_hits"] += 1 if pl.get("prefix_cache_hit") else 0
+                ag["cost_usd"] = round(ag["cost_usd"] + step_cost, 6)
+
+                dy = cost_by_day.setdefault(day_key, {"steps": 0, "cost_usd": 0.0})
+                dy["steps"] += 1
+                dy["cost_usd"] = round(dy["cost_usd"] + step_cost, 6)
+
+        cost_breakdown = {
+            "trace_path": str(trace_path),
+            "simulated_days_covered": 24,
+            "active_event_days": len(cost_by_day),
+            "total_cost_usd": round(trace_total_cost, 6),
+            "avg_cost_per_simulated_day_usd": round(trace_total_cost / 24.0, 6),
+            "by_agent": cost_by_agent,
+            "by_day": cost_by_day,
+        }
+        (out_dir / "cost_breakdown.json").write_text(
+            json.dumps(cost_breakdown, indent=2, sort_keys=True), encoding="utf-8"
+        )
 
         summary = SimulationSummary(
             product_scope=",".join(sorted(selected_products)),
@@ -405,6 +508,16 @@ def main() -> None:
     parser.add_argument("--repo-root", default=".", help="Path to operator-agent repository root")
     parser.add_argument("--run-dir", default="traces/sim_4w_spec_audit", help="Output run directory")
     parser.add_argument(
+        "--snapshot-dir",
+        default=None,
+        help="Optional directory to write week-1..week-4 per-scope memory snapshots",
+    )
+    parser.add_argument(
+        "--week2-repo",
+        default=None,
+        help="Path to Week 2 delivery-harness repository to enable both products",
+    )
+    parser.add_argument(
         "--live-llm",
         action="store_true",
         help="Use live OpenRouter API via OPENROUTER_API_KEY (protected by --max-cost)",
@@ -421,6 +534,8 @@ def main() -> None:
     summary = run_four_week_simulation(
         args.repo_root,
         run_dir=args.run_dir,
+        snapshot_dir=args.snapshot_dir,
+        week2_repo_root=args.week2_repo,
         llm_backend=backend,
         max_session_cost_usd=args.max_cost,
     )

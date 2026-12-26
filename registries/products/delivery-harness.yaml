@@ -1,39 +1,55 @@
 schema_version: "1.0"
 product_id: "delivery-harness"
 name: "Delivery Harness Pilot"
-tagline: "Deterministic spec-to-delivery evaluation and packaging harness fulfilled via Factory contract v1."
+tagline: "Verified autonomous spec-to-delivery harness implementing Sim Hours Factory contract v1."
 summary: >-
-  A scoped engineering pilot using the delivery harness to run repeatable,
-  contract-checked artifact builds and verification suites via Factory contract v1.
+  A scoped 5-day engineering pilot powered by the Week 2 verified-delivery-harness:
+  dynamic multi-persona discovery, isolated product repo generation, holdout examiner
+  and mutation-testing release gate, blue-green HTTP deployment, and SQLite stage ledger.
 target_audience:
-  - "Small engineering teams standardizing deterministic AI/software delivery pipelines"
-  - "Platform leads needing reproducible build/eval verification before release"
+  - "Engineering teams standardizing deterministic AI/software delivery pipelines"
+  - "Platform leads needing contract-verified releases with holdout checks and blue-green cutovers"
 
 capabilities:
   - id: "cap-dh-factory-v1"
-    claim: "Accepts structured work orders and reports deterministic status transitions via Factory contract v1."
+    claim: "Implements Sim Hours Factory contract v1 (describe, submit_order, order_status, deliver, webhook) with SQLite exactly-once idempotency."
     evidence_repo: "week2"
-    evidence_path: null
-    evidence_status: "pending_evidence_path"
-  - id: "cap-dh-verification-suite"
-    claim: "Produces verifiable run artifacts and pass/fail checks from the delivery harness."
+    evidence_path: "src/contract/handlers.ts"
+    evidence_status: "verified"
+  - id: "cap-dh-holdout-examiner"
+    claim: "Runs an isolated Holdout Examiner outside product repos with pass^3 money-moving checks and 5 planted mutants before release."
     evidence_repo: "week2"
-    evidence_path: null
-    evidence_status: "pending_evidence_path"
+    evidence_path: "src/gate/examiner.ts"
+    evidence_status: "verified"
+  - id: "cap-dh-blue-green-deploy"
+    claim: "Ships each released version as an isolated HTTP service with /health probes, sha256 image digests, and zero-downtime blue-green cutover."
+    evidence_repo: "week2"
+    evidence_path: "src/deploy/deployer.ts"
+    evidence_status: "verified"
+  - id: "cap-dh-stage-ledger"
+    claim: "Tracks all 5 pipeline stages (discover, plan, implement, evaluate, deploy) and per-delivery cost/latency metrics in SQLite."
+    evidence_repo: "week2"
+    evidence_path: "src/ledger/ledger.ts"
+    evidence_status: "verified"
+  - id: "cap-dh-runtime-guardrails"
+    claim: "Enforces test-mode URL allowlists, per-run USD spend caps, kill switches, untrusted-data prompt boundaries, and monetary approval limits."
+    evidence_repo: "week2"
+    evidence_path: "src/guardrails/guard.ts"
+    evidence_status: "verified"
 
 non_capabilities:
-  - "SOC 2 Type II, HIPAA, or ISO 27001 compliance certification"
-  - "24/7 on-call production SRE support or uptime SLAs"
+  - "SOC 2 Type II, HIPAA BAA, or ISO 27001 compliance certification"
+  - "24/7 on-call production SRE support or guaranteed <1% burst-load production SLAs without a DLQ/circuit-breaker"
   - "Direct deployment into customer production AWS/GCP/Azure accounts"
+  - "OS-container or separate-credential ACL isolation between local builder and examiner processes"
   - "Custom LLM pre-training or GPU cluster provisioning"
-  - "Unbounded feature development outside the scoped pilot contract"
 
 pricing_version: "2026-01-v1"
 pricing:
   - tier_name: "Scoped Pilot"
     price_usd: 1500
     billing_unit: "one-time pilot"
-    included_scope: "One scoped repository pipeline executed and verified through Factory contract v1 with final status report."
+    included_scope: "One scoped repository pipeline discovered, built, verified through the Holdout Examiner + 5-mutant gate, and shipped via Factory contract v1."
     turnaround_days: 5
 
 delivery:

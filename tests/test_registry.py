@@ -28,13 +28,13 @@ def _clone_minimal_repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_strict_load_fails_fast_on_pending_delivery_harness_evidence() -> None:
+def test_strict_load_fails_fast_when_week2_repo_root_not_supplied() -> None:
     with pytest.raises(RegistryValidationError) as exc_info:
         load_registries(REPO_ROOT, strict_evidence=True)
 
     message = str(exc_info.value)
     assert "delivery-harness" in message
-    assert "pending_evidence_path" in message
+    assert "requires week2_repo_root" in message
 
 
 def test_strict_load_succeeds_for_spec_audit_and_all_five_agents() -> None:
@@ -85,17 +85,16 @@ def test_rejects_missing_evidence_file_and_path_traversal(tmp_path: Path) -> Non
 def test_verifies_week2_evidence_against_external_repo_root(tmp_path: Path) -> None:
     repo = _clone_minimal_repo(tmp_path / "operator")
     week2 = tmp_path / "week2-harness"
-    (week2 / "src").mkdir(parents=True)
-    (week2 / "src" / "contract.py").write_text("# factory v1\n", encoding="utf-8")
-    (week2 / "src" / "verify.py").write_text("# verifier\n", encoding="utf-8")
-
-    dh_path = repo / "registries" / "products" / "delivery-harness.yaml"
-    data = yaml.safe_load(dh_path.read_text(encoding="utf-8"))
-    data["capabilities"][0]["evidence_path"] = "src/contract.py"
-    data["capabilities"][0]["evidence_status"] = "verified"
-    data["capabilities"][1]["evidence_path"] = "src/verify.py"
-    data["capabilities"][1]["evidence_status"] = "verified"
-    dh_path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    for rel_path in (
+        "src/contract/handlers.ts",
+        "src/gate/examiner.ts",
+        "src/deploy/deployer.ts",
+        "src/ledger/ledger.ts",
+        "src/guardrails/guard.ts",
+    ):
+        target = week2 / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("// verified week2 evidence\n", encoding="utf-8")
 
     bundle = load_registries(repo, week2_repo_root=week2, strict_evidence=True)
     assert sorted(bundle.products) == ["delivery-harness", "spec-audit"]
@@ -161,7 +160,8 @@ def test_offer_renderer_matches_repository_offer_md(tmp_path: Path) -> None:
     assert "$1,500" in rendered
     assert "$500" in rendered
     assert "spec-audit-v1" in rendered
-    assert "PENDING: supply real repository evidence path" in rendered
+    assert "week2:src/contract/handlers.ts" in rendered
+    assert "week2:src/gate/examiner.ts" in rendered
 
     out = tmp_path / "OFFER.md"
     write_offer_markdown(REPO_ROOT, output_path=out, strict_evidence=False)
