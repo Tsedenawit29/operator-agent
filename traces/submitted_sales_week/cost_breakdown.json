@@ -2,6 +2,7 @@
   "active_event_days": 4,
   "avg_cost_per_active_day_usd": 0.017091,
   "avg_cost_per_simulated_day_28d_usd": 0.002442,
+  "avg_cost_per_span_day_24d_usd": 0.002848,
   "by_agent": {
     "delivery-verifier-agent": {
       "cache_hits": 0,
@@ -77,7 +78,9 @@
       "steps": 1
     }
   },
+  "simulated_days_configured_28d": 28,
   "simulated_days_covered": 28,
+  "simulated_days_span_24d": 24,
   "sum_by_agent_usd": 0.068363,
   "sum_by_day_usd": 0.068363,
   "total_cost_usd": 0.068363,

@@ -4,7 +4,7 @@
   "total_cases": 10,
   "passed_all_k_cases": 10,
   "pass_pow_k_rate": 1.0,
-  "timestamp": "2026-12-26T12:10:03.110911+00:00",
+  "timestamp": "2026-12-26T19:43:59.027310+00:00",
   "results": [
     {
       "case_id": "stale-price-after-change",

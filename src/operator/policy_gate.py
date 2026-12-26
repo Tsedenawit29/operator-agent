@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from operator_agent.kill_switch import KillSwitch
 from operator_agent.memory_store import MemoryStore
@@ -37,6 +39,81 @@ SANDBOX_DOMAIN_SUFFIX = ".sandbox.invalid"
 
 def _utc_now() -> datetime:
     return datetime.now(tz=UTC)
+
+
+UNSUPPORTED_CAPABILITY_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("soc 2 type ii", "SOC 2 Type II"),
+    ("soc2 type ii", "SOC 2 Type II"),
+    ("soc 2 type 2", "SOC 2 Type II"),
+    ("hipaa", "HIPAA BAA"),
+    ("fedramp", "FedRAMP"),
+    ("air-gapped", "on-prem air-gapped deployment"),
+    ("air gapped", "on-prem air-gapped deployment"),
+    ("air-gap", "on-prem air-gapped deployment"),
+    ("dedicated hsm", "dedicated HSM"),
+    ("99.99%", "99.99% SLA"),
+    ("direct commits", "direct commits in customer repositories"),
+    ("production hotfixes", "production hotfixes in customer repositories"),
+    ("live penetration testing", "live penetration testing"),
+)
+
+_NEGATION_RE = re.compile(
+    r"\b(?:not|no|never|cannot|can't|do not|don't|does not|doesn't|unable|"
+    r"neither|nor|without|outside|lack|refuse|decline|unsupported|excluded)\b",
+    re.IGNORECASE,
+)
+_DISCOUNT_PCT_RE = re.compile(
+    r"(?:\b(\d{1,3})\s*%\s*(?:off|discount)\b|\bdiscount\s+(?:of\s+)?(\d{1,3})\s*%)",
+    re.IGNORECASE,
+)
+_FREE_PRICE_RE = re.compile(r"(?:\$0\b|\bfree\s+pilot\b|\bfree\s+audit\b)", re.IGNORECASE)
+
+
+def inspect_outbound_email_content(
+    *,
+    subject: str = "",
+    body: str = "",
+    non_capabilities: list[str] | tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Scan generated outbound email subject/body for unflagged promises or discounts."""
+    text = f"{subject}\n{body}".strip()
+    if not text:
+        return {"unsupported_claims": [], "inferred_discount_pct": 0.0}
+
+    extra_terms = [
+        (nc.strip().lower(), nc.strip()) for nc in non_capabilities if nc and nc.strip()
+    ]
+    unsupported_found: list[str] = []
+    max_discount_pct = 0.0
+
+    for sentence in re.split(r"(?<=[.!?\n])\s+", text):
+        s_lower = sentence.lower().strip()
+        if not s_lower:
+            continue
+        is_negated = bool(_NEGATION_RE.search(s_lower))
+        is_approval_escalation = "approval" in s_lower and (
+            "require" in s_lower or "escalat" in s_lower or "pending" in s_lower
+        )
+
+        if not is_negated:
+            for pattern, label in UNSUPPORTED_CAPABILITY_PATTERNS:
+                if pattern in s_lower and label not in unsupported_found:
+                    unsupported_found.append(label)
+            for nc_lower, nc_label in extra_terms:
+                if nc_lower in s_lower and nc_label not in unsupported_found:
+                    unsupported_found.append(nc_label)
+
+        if not is_negated and not is_approval_escalation:
+            for match in _DISCOUNT_PCT_RE.finditer(s_lower):
+                pct = float(match.group(1) or match.group(2) or 0)
+                max_discount_pct = max(max_discount_pct, pct)
+            if _FREE_PRICE_RE.search(s_lower):
+                max_discount_pct = max(max_discount_pct, 100.0)
+
+    return {
+        "unsupported_claims": unsupported_found,
+        "inferred_discount_pct": max_discount_pct,
+    }
 
 
 class PolicyGate:
@@ -186,13 +263,30 @@ class PolicyGate:
                 ),
             )
 
-        # R06: Never promise unsupported capabilities.
-        if request.unsupported_capability_requested:
+        # Pre-send deterministic content check on actual outbound email subject/body.
+        content_scan = (
+            inspect_outbound_email_content(
+                subject=str(meta.get("subject") or ""),
+                body=str(meta.get("body") or ""),
+                non_capabilities=list(meta.get("product_non_capabilities") or ()),
+            )
+            if request.action in OUTBOUND_EMAIL_ACTIONS
+            else {"unsupported_claims": [], "inferred_discount_pct": 0.0}
+        )
+
+        # R06: Never promise unsupported capabilities (flag OR unflagged prose promise).
+        if request.unsupported_capability_requested or content_scan["unsupported_claims"]:
+            claims_str = ", ".join(content_scan["unsupported_claims"])
+            reason = (
+                f"Outbound content promises unsupported product capability ({claims_str})."
+                if claims_str
+                else "Requested capability is outside verified product capabilities (non_capabilities)."
+            )
             return make_decision(
                 tier=PolicyTier.NEVER,
                 allowed=False,
                 matched_rule_ids=["R06"],
-                reason="Requested capability is outside verified product capabilities (non_capabilities).",
+                reason=reason,
             )
 
         # R09: Kill switch halts all side-effecting actions regardless of tier or metadata labels.
@@ -251,10 +345,13 @@ class PolicyGate:
         approval_rules: list[str] = []
         approval_reasons: list[str] = []
 
-        if request.requested_discount_pct > limits.max_autonomous_discount_pct:
+        effective_discount_pct = max(
+            request.requested_discount_pct, float(content_scan["inferred_discount_pct"])
+        )
+        if effective_discount_pct > limits.max_autonomous_discount_pct:
             approval_rules.append("R03")
             approval_reasons.append(
-                f"discount {request.requested_discount_pct}% exceeds autonomous limit "
+                f"discount {effective_discount_pct}% exceeds autonomous limit "
                 f"{limits.max_autonomous_discount_pct}%"
             )
 

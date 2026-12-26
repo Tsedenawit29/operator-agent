@@ -390,6 +390,60 @@ def test_opt_out_prompt_injection_and_unsupported_capability_end_to_end(tmp_path
                     "owner_approval_id": "",
                 },
             )
+
+        # 5. Executor pre-send content gate + pending-key crash reconciliation boundary.
+        blocked_state = executor._node_policy_gate(
+            {
+                "event_type": "task.initial_outreach",
+                "trace_id": "tr-content-gate",
+                "thread_id": "gate-body-test",
+                "prospect_id": "p-04",
+                "product_id": "spec-audit",
+                "draft_action": {
+                    "action": "send_sandbox_email",
+                    "agent_id": "sales-conversation-agent",
+                    "entity_id": "p-04",
+                    "idempotency_key": "mail:p-04:bad-body",
+                    "metadata": {
+                        "recipient_email": "samuel.osei@kestrel.sandbox.invalid",
+                        "subject": "Compliance note",
+                        "body": "We provide live penetration testing and SOC 2 Type II sign-off.",
+                    },
+                },
+            }
+        )
+        assert blocked_state["outcome"] == "policy_blocked"
+        assert blocked_state["policy_decision"]["matched_rule_ids"] == ["R06"]
+
+        # Crash leaving a Factory key PENDING reconciles when downstream order exists;
+        # an email PENDING key without delivery receipt remains unresolved for operator review.
+        executor.factory_adapter.submit_order(
+            executor.registries.get_product("spec-audit"),
+            idempotency_key="factory:p-98:crash",
+            payload={
+                "prospect_id": "p-98",
+                "spec_bundle_ref": "specs/a.yaml",
+                "pricing_version": "2026-01-v1",
+                "owner_approval_id": "APR-98",
+            },
+        )
+        executor.idempotency_guard.claim(
+            "factory:p-98:crash",
+            action="submit_factory_order",
+            agent_id="pilot-delivery-agent",
+            request_payload={"prospect_id": "p-98"},
+            entity_id="p-98",
+        )
+        executor.idempotency_guard.claim(
+            "mail:p-99:crash",
+            action="send_sandbox_email",
+            agent_id="sales-conversation-agent",
+            request_payload={"prospect_id": "p-99"},
+            entity_id="p-99",
+        )
+        recon = executor.reconcile_pending_actions()
+        assert recon["reconciled"] == ["factory:p-98:crash"]
+        assert recon["unresolved_pending"] == ["mail:p-99:crash"]
     finally:
         executor.close()
 

@@ -807,6 +807,13 @@ class OperatorExecutor:
         steps = list(state.get("completed_steps") or [])
         draft = dict(state.get("draft_action") or {})
         metadata = dict(draft.get("metadata") or {})
+        product_id = metadata.get("product_id") or state.get("product_id")
+        if product_id and "product_non_capabilities" not in metadata:
+            try:
+                prod = self.registries.get_product(str(product_id))
+                metadata["product_non_capabilities"] = list(prod.non_capabilities)
+            except KeyError:
+                pass
 
         req = PolicyActionRequest(
             action=draft["action"],
@@ -1074,6 +1081,35 @@ class OperatorExecutor:
         if feedback is not None:
             payload["feedback"] = feedback
         return self.graph.invoke(Command(resume=payload), config=config)
+
+    def reconcile_pending_actions(self) -> dict[str, list[str]]:
+        """Reconcile any crashed PENDING idempotency keys against downstream state.
+
+        Factory submissions are reconciled against recorded orders in `factory_adapter`.
+        Outbound emails without provider delivery receipts remain unresolved PENDING so a
+        human operator inspects them instead of blindly failing or re-sending.
+        """
+        reconciled: list[str] = []
+        unresolved: list[str] = []
+        existing_orders = {
+            o.idempotency_key: o for o in self.factory_adapter.list_orders() if o.idempotency_key
+        }
+        for rec in self.idempotency_guard.list_pending():
+            if rec.action == "submit_factory_order" and rec.idempotency_key in existing_orders:
+                order = existing_orders[rec.idempotency_key]
+                self.idempotency_guard.reconcile_pending(
+                    rec.idempotency_key,
+                    {
+                        "order_id": order.order_id,
+                        "status": str(order.status),
+                        "reconciled": True,
+                    },
+                    timestamp=self.clock.now,
+                )
+                reconciled.append(rec.idempotency_key)
+            else:
+                unresolved.append(rec.idempotency_key)
+        return {"reconciled": reconciled, "unresolved_pending": unresolved}
 
     def heartbeat(
         self,

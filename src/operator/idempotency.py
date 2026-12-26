@@ -310,6 +310,18 @@ class IdempotencyGuard:
                 conn.execute("ROLLBACK")
                 raise
 
+    def list_pending(self, *, action: str | None = None) -> list[IdempotencyRecord]:
+        """List idempotency records still in PENDING state requiring crash reconciliation."""
+        query = "SELECT * FROM idempotency_keys WHERE status = ?"
+        params: list[Any] = [IdempotencyStatus.PENDING.value]
+        if action is not None:
+            query += " AND action = ?"
+            params.append(action)
+        query += " ORDER BY created_at ASC"
+        with self._connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [self._row_to_record(row) for row in rows]
+
     def reconcile_pending(
         self,
         idempotency_key: str,
