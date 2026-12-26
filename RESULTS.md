@@ -20,13 +20,13 @@ Every figure below is backed directly by a committed file in this repository:
 | --- | --- | ---: | ---: |
 | Registry, Evidence Validator & `OFFER.md` Sync | `uv run pytest tests/test_registry.py` | 9 | 0 |
 | 3-Scope Memory Store, Idempotency Guard & Trace Logger | `uv run pytest tests/test_memory_and_idempotency.py` | 7 | 0 |
-| 4-Tier Policy Gate & Persisted Kill Switch | `uv run pytest tests/test_policy_and_kill_switch.py` | 7 | 0 |
+| 4-Tier Policy Gate & Persisted Kill Switch | `uv run pytest tests/test_policy_and_kill_switch.py` | 8 | 0 |
 | Context Assembler, Model Router & Template Gate | `uv run pytest tests/test_context_and_router.py` | 7 | 0 |
 | 5-Agent LangGraph Executor & `spec-audit` E2E | `uv run pytest tests/test_executor_and_spec_audit.py` | 5 | 0 |
 | OpenRouter LLM Backend & Guardrail Integration | `uv run pytest tests/test_llm_client.py` | 5 | 0 |
 | `pass^3` Eval Harness & Dual-Product 4-Week Simulations | `uv run pytest tests/test_evals_and_simulation.py` | 3 | 0 |
 | Sim Hours `operator@1.0.0` MCP Client & Relay Runtime | `uv run pytest tests/test_simhours_relay.py` | 5 | 0 |
-| **Total** | **`uv run pytest`** | **48** | **0** |
+| **Total** | **`uv run pytest`** | **49** | **0** |
 
 ## 2. `pass^3` Failure-Mode Eval Results
 Backing file: [evals/results_pass3.json](evals/results_pass3.json) (`uv run python -m operator_agent.eval_runner --k 3 --output evals/results_pass3.json`)
@@ -87,7 +87,8 @@ Backing file: [traces/submitted_sales_week/cost_breakdown.json](traces/submitted
 | `2026-01-18` | Week 3 — Order polling, `delivery-verifier-agent` QA, delivered emails | 8 | \$0.003145 |
 | `2026-01-28` | Week 4 — Final daily tick, forecast scoring & quiet idle heartbeat | 1 | \$0.000863 |
 | **Total (Sum of Days)** | **4-Week Compressed Cycle (28 simulated days)** | **153** | **\$0.068363** |
-| **Average / Simulated Day (28 days)** | `\$0.068363 / 28` | — | **\$0.002442 / day** |
+| **Average / Simulated Day (28-day horizon)** | `\$0.068363 / 28` | — | **\$0.002442 / day** |
+| **Average / Calendar Span Day (24-day span `2026-01-05`..`2026-01-28`)** | `\$0.068363 / 24` | — | **\$0.002848 / day** |
 | **Average / Active Event Day (4 days)** | `\$0.068363 / 4` | — | **\$0.017091 / active day** |
 
 ### 3.4 Weekly Memory Snapshot Progression (`memory/submitted_sales_week/`)

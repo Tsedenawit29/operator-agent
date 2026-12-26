@@ -465,10 +465,15 @@ def run_four_week_simulation(
 
         cost_breakdown = {
             "trace_path": str(trace_path),
-            "simulated_days_covered": 24,
+            "simulated_days_configured_28d": 28,
+            "simulated_days_span_24d": 24,
             "active_event_days": len(cost_by_day),
             "total_cost_usd": round(trace_total_cost, 6),
-            "avg_cost_per_simulated_day_usd": round(trace_total_cost / 24.0, 6),
+            "avg_cost_per_simulated_day_28d_usd": round(trace_total_cost / 28.0, 6),
+            "avg_cost_per_span_day_24d_usd": round(trace_total_cost / 24.0, 6),
+            "avg_cost_per_active_day_usd": (
+                round(trace_total_cost / len(cost_by_day), 6) if cost_by_day else 0.0
+            ),
             "by_agent": cost_by_agent,
             "by_day": cost_by_day,
         }

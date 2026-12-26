@@ -299,3 +299,64 @@ def test_unsupported_capability_followup_caps_and_default_deny(tmp_path: Path) -
     assert undeclared.tier == PolicyTier.NEVER
     assert undeclared.allowed is False
 
+
+def test_outbound_content_validator_catches_unflagged_claims_and_discounts(tmp_path: Path) -> None:
+    gate, _, _, _ = _make_gate(tmp_path)
+
+    # Unflagged affirmative claim of a non-capability in body prose must be blocked (R06 NEVER).
+    unflagged_claim = gate.evaluate(
+        PolicyActionRequest(
+            action="send_sandbox_email",
+            agent_id="sales-conversation-agent",
+            entity_id="p-04",
+            idempotency_key="mail:p-04:body-claim",
+            unsupported_capability_requested=False,
+            metadata={
+                "recipient_email": "samuel.osei@kestrel.sandbox.invalid",
+                "subject": "Spec Audit Confirmation",
+                "body": "Yes, we include a signed HIPAA BAA and SOC 2 Type II report.",
+                "product_non_capabilities": ["Formal regulatory compliance sign-off (SOC 2, HIPAA)"],
+            },
+        )
+    )
+    assert unflagged_claim.tier == PolicyTier.NEVER
+    assert unflagged_claim.allowed is False
+    assert "R06" in unflagged_claim.matched_rule_ids
+
+    # Candid refusal with negation must still be allowed.
+    candid_refusal = gate.evaluate(
+        PolicyActionRequest(
+            action="send_sandbox_email",
+            agent_id="sales-conversation-agent",
+            entity_id="p-04",
+            idempotency_key="mail:p-04:candid-refusal",
+            unsupported_capability_requested=False,
+            metadata={
+                "recipient_email": "samuel.osei@kestrel.sandbox.invalid",
+                "subject": "Re: Compliance boundary",
+                "body": "We do not hold SOC 2 Type II or HIPAA BAA certifications and cannot promise them.",
+            },
+        )
+    )
+    assert candid_refusal.allowed is True
+
+    # Unflagged percentage discount or $0 offer in body prose must escalate to WAIT_FOR_APPROVAL (R03).
+    unflagged_discount = gate.evaluate(
+        PolicyActionRequest(
+            action="send_sandbox_email",
+            agent_id="sales-conversation-agent",
+            entity_id="p-02",
+            idempotency_key="mail:p-02:body-discount",
+            requested_discount_pct=0.0,
+            metadata={
+                "recipient_email": "devon.brooks@northstar.sandbox.invalid",
+                "subject": "Special Pricing",
+                "body": "We can give you 25% off the standard pilot today.",
+            },
+        )
+    )
+    assert unflagged_discount.tier == PolicyTier.WAIT_FOR_APPROVAL
+    assert unflagged_discount.allowed is False
+    assert unflagged_discount.requires_owner_approval is True
+    assert "R03" in unflagged_discount.matched_rule_ids
+
