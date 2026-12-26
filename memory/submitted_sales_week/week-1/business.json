@@ -1,0 +1,22 @@
+[
+  {
+    "entry_id": "mem-dbb2b7ab0979",
+    "scope": "business",
+    "entity_id": "forecast:sim-wk1",
+    "key": "forecast",
+    "value": {
+      "forecast_id": "sim-wk1",
+      "metric": "qualified_calls_booked",
+      "predicted_value": 4.0,
+      "strategy": "initial_spec_audit_wave",
+      "week": 1
+    },
+    "source": "agent:lead-orchestrator",
+    "timestamp": "2026-01-05T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": [
+      "forecast",
+      "week-1"
+    ]
+  }
+]

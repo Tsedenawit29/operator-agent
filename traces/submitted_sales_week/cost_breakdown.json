@@ -1,0 +1,85 @@
+{
+  "active_event_days": 4,
+  "avg_cost_per_active_day_usd": 0.017091,
+  "avg_cost_per_simulated_day_28d_usd": 0.002442,
+  "by_agent": {
+    "delivery-verifier-agent": {
+      "cache_hits": 0,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.001075,
+      "input_tokens": 1407,
+      "models": [
+        "openai/gpt-4.1-mini"
+      ],
+      "output_tokens": 320,
+      "steps": 2
+    },
+    "lead-orchestrator": {
+      "cache_hits": 68,
+      "cached_input_tokens": 33405,
+      "cost_usd": 0.034348,
+      "input_tokens": 62951,
+      "models": [
+        "openai/gpt-4.1-mini"
+      ],
+      "output_tokens": 12000,
+      "steps": 75
+    },
+    "pilot-delivery-agent": {
+      "cache_hits": 2,
+      "cached_input_tokens": 804,
+      "cost_usd": 0.001122,
+      "input_tokens": 4243,
+      "models": [
+        "google/gemini-2.5-flash"
+      ],
+      "output_tokens": 960,
+      "steps": 6
+    },
+    "research-agent": {
+      "cache_hits": 31,
+      "cached_input_tokens": 18327,
+      "cost_usd": 0.005757,
+      "input_tokens": 31645,
+      "models": [
+        "google/gemini-2.5-flash"
+      ],
+      "output_tokens": 5120,
+      "steps": 32
+    },
+    "sales-conversation-agent": {
+      "cache_hits": 34,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.026061,
+      "input_tokens": 39316,
+      "models": [
+        "openai/gpt-4.1-mini"
+      ],
+      "output_tokens": 6460,
+      "steps": 38
+    }
+  },
+  "by_day": {
+    "2026-01-05": {
+      "cost_usd": 0.054862,
+      "steps": 128
+    },
+    "2026-01-12": {
+      "cost_usd": 0.009493,
+      "steps": 16
+    },
+    "2026-01-18": {
+      "cost_usd": 0.003145,
+      "steps": 8
+    },
+    "2026-01-28": {
+      "cost_usd": 0.000863,
+      "steps": 1
+    }
+  },
+  "simulated_days_covered": 28,
+  "sum_by_agent_usd": 0.068363,
+  "sum_by_day_usd": 0.068363,
+  "total_cost_usd": 0.068363,
+  "trace_path": "traces/submitted_sales_week/simulation_4w.jsonl"
+}

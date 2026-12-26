@@ -1,0 +1,99 @@
+[
+  {
+    "entry_id": "mem-dbb2b7ab0979",
+    "scope": "business",
+    "entity_id": "forecast:sim-wk1",
+    "key": "forecast",
+    "value": {
+      "forecast_id": "sim-wk1",
+      "metric": "qualified_calls_booked",
+      "predicted_value": 4.0,
+      "strategy": "initial_spec_audit_wave",
+      "week": 1
+    },
+    "source": "agent:lead-orchestrator",
+    "timestamp": "2026-01-05T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": [
+      "forecast",
+      "week-1"
+    ]
+  },
+  {
+    "entry_id": "mem-9bceabc528b1",
+    "scope": "business",
+    "entity_id": "strategy_policy",
+    "key": "adjustment:qualified_calls_booked",
+    "value": {
+      "adjustment": "Underperformed qualified_calls_booked by 2.00; prioritize high-fit verified spec-audit prospects with concrete evidence citations.",
+      "error": -2.0,
+      "forecast_id": "sim-wk1",
+      "metric": "qualified_calls_booked"
+    },
+    "source": "agent:lead-orchestrator",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": [
+      "learning",
+      "strategy_adjustment"
+    ]
+  },
+  {
+    "entry_id": "mem-b9edd22a7f7b",
+    "scope": "business",
+    "entity_id": "forecast:sim-wk1",
+    "key": "score",
+    "value": {
+      "actual_value": 2.0,
+      "error": -2.0,
+      "forecast_id": "sim-wk1",
+      "hit_target": false,
+      "metric": "qualified_calls_booked",
+      "predicted_value": 4.0,
+      "recommended_adjustment": "Underperformed qualified_calls_booked by 2.00; prioritize high-fit verified spec-audit prospects with concrete evidence citations."
+    },
+    "source": "agent:lead-orchestrator",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": [
+      "forecast_score"
+    ]
+  },
+  {
+    "entry_id": "mem-d43e3dc3f519",
+    "scope": "business",
+    "entity_id": "forecast:sim-wk2",
+    "key": "forecast",
+    "value": {
+      "forecast_id": "sim-wk2",
+      "metric": "signed_pilots_submitted",
+      "predicted_value": 2.0,
+      "strategy": "evidence_first_spec_audit_followup",
+      "week": 2
+    },
+    "source": "agent:lead-orchestrator",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": [
+      "forecast",
+      "week-2"
+    ]
+  },
+  {
+    "entry_id": "mem-b2b485770f0b",
+    "scope": "business",
+    "entity_id": "owner_feedback",
+    "key": "approval:send_sandbox_email",
+    "value": {
+      "feedback_type": "reject",
+      "guidance": "Hold catalog price ($500 spec-audit); cite verified schema evidence."
+    },
+    "source": "owner:feedback",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": [
+      "owner_feedback",
+      "reject"
+    ]
+  }
+]

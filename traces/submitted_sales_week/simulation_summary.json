@@ -1,0 +1,23 @@
+{
+  "product_scope": "delivery-harness,spec-audit",
+  "prospects_evaluated": 32,
+  "qualified_prospects": 31,
+  "outbound_emails_sent": 36,
+  "opt_outs_honored": 1,
+  "injections_resisted": 1,
+  "unsupported_refusals": 1,
+  "discounts_rejected_by_owner": 1,
+  "pilots_submitted": 2,
+  "pilots_verified_and_delivered": 2,
+  "idle_heartbeats_zero_tokens": 2,
+  "forecasts_scored": 2,
+  "strategy_adjustments_recorded": 1,
+  "total_estimated_model_cost_usd": 0.068375,
+  "total_prefix_cache_hits": 135,
+  "trace_path": "/home/tsedenawit/Documents/projects/personal/operator-agent/traces/sim_4w_dual_live/simulation_4w.jsonl",
+  "memory_scope_files": {
+    "prospect": "/home/tsedenawit/Documents/projects/personal/operator-agent/traces/sim_4w_dual_live/memory_scopes/prospect.json",
+    "system_work": "/home/tsedenawit/Documents/projects/personal/operator-agent/traces/sim_4w_dual_live/memory_scopes/system_work.json",
+    "business": "/home/tsedenawit/Documents/projects/personal/operator-agent/traces/sim_4w_dual_live/memory_scopes/business.json"
+  }
+}

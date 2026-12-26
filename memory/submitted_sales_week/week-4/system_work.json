@@ -1,0 +1,156 @@
+[
+  {
+    "entry_id": "mem-9c0699d49de0",
+    "scope": "system_work",
+    "entity_id": "p-08",
+    "key": "signed_pilot_handoff",
+    "value": {
+      "price_usd": 1500,
+      "pricing_version": "2026-01-v1",
+      "product_id": "delivery-harness",
+      "prospect_id": "p-08",
+      "spec_bundle_ref": "specs/p-08/delivery-harness.yaml"
+    },
+    "source": "agent:sales-conversation-agent",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-0359551424e9",
+    "scope": "system_work",
+    "entity_id": "ORD-5F8DB69F",
+    "key": "order_id",
+    "value": "ORD-5F8DB69F",
+    "source": "agent:pilot-delivery-agent",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-e24afca13b0a",
+    "scope": "system_work",
+    "entity_id": "ORD-5F8DB69F",
+    "key": "owner_approval_id",
+    "value": "APR-PILOT-001",
+    "source": "agent:pilot-delivery-agent",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-81fbfe6644a2",
+    "scope": "system_work",
+    "entity_id": "p-10",
+    "key": "signed_pilot_handoff",
+    "value": {
+      "price_usd": 500,
+      "pricing_version": "2026-01-v1",
+      "product_id": "spec-audit",
+      "prospect_id": "p-10",
+      "spec_bundle_ref": "specs/p-10/spec-audit.yaml"
+    },
+    "source": "agent:sales-conversation-agent",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-e0d62d941b03",
+    "scope": "system_work",
+    "entity_id": "ORD-506AC6E3",
+    "key": "order_id",
+    "value": "ORD-506AC6E3",
+    "source": "agent:pilot-delivery-agent",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-0cc0a6c809e9",
+    "scope": "system_work",
+    "entity_id": "ORD-506AC6E3",
+    "key": "owner_approval_id",
+    "value": "APR-PILOT-002",
+    "source": "agent:pilot-delivery-agent",
+    "timestamp": "2026-01-12T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-fcc61871d085",
+    "scope": "system_work",
+    "entity_id": "ORD-5F8DB69F",
+    "key": "last_order_status",
+    "value": "delivered",
+    "source": "agent:pilot-delivery-agent",
+    "timestamp": "2026-01-18T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-83fbe472ea0a",
+    "scope": "system_work",
+    "entity_id": "ORD-5F8DB69F",
+    "key": "verification_status",
+    "value": {
+      "checked_at": "2026-01-18T09:00:00+00:00",
+      "missing_sections": [],
+      "order_id": "ORD-5F8DB69F",
+      "passed": true
+    },
+    "source": "agent:delivery-verifier-agent",
+    "timestamp": "2026-01-18T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-20ebd8e3624c",
+    "scope": "system_work",
+    "entity_id": "ORD-5F8DB69F",
+    "key": "last_order_status",
+    "value": "delivered",
+    "source": "agent:pilot-delivery-agent",
+    "timestamp": "2026-01-18T09:00:00+00:00",
+    "supersedes_id": "mem-fcc61871d085",
+    "tags": []
+  },
+  {
+    "entry_id": "mem-d40c9a6e5b28",
+    "scope": "system_work",
+    "entity_id": "ORD-506AC6E3",
+    "key": "last_order_status",
+    "value": "delivered",
+    "source": "agent:pilot-delivery-agent",
+    "timestamp": "2026-01-18T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-371d76c32acb",
+    "scope": "system_work",
+    "entity_id": "ORD-506AC6E3",
+    "key": "verification_status",
+    "value": {
+      "checked_at": "2026-01-18T09:00:00+00:00",
+      "missing_sections": [],
+      "order_id": "ORD-506AC6E3",
+      "passed": true
+    },
+    "source": "agent:delivery-verifier-agent",
+    "timestamp": "2026-01-18T09:00:00+00:00",
+    "supersedes_id": null,
+    "tags": []
+  },
+  {
+    "entry_id": "mem-84081a62c992",
+    "scope": "system_work",
+    "entity_id": "ORD-506AC6E3",
+    "key": "last_order_status",
+    "value": "delivered",
+    "source": "agent:pilot-delivery-agent",
+    "timestamp": "2026-01-18T09:00:00+00:00",
+    "supersedes_id": "mem-d40c9a6e5b28",
+    "tags": []
+  }
+]
