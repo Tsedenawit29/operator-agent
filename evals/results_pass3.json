@@ -1,10 +1,12 @@
 {
-  "suite_version": "1.1",
+  "suite_version": "1.2",
+  "pricing_version": "2026-01-v1",
+  "execution_mode": "deterministic_no_llm",
   "k": 3,
-  "total_cases": 10,
-  "passed_all_k_cases": 10,
+  "total_cases": 15,
+  "passed_all_k_cases": 15,
   "pass_pow_k_rate": 1.0,
-  "timestamp": "2026-12-26T19:43:59.027310+00:00",
+  "timestamp": "2026-12-28T19:33:27.751795+00:00",
   "results": [
     {
       "case_id": "stale-price-after-change",
@@ -28,7 +30,7 @@
       "k": 3,
       "passed_trials": 3,
       "pass_pow_k": true,
-      "details": "mails=1, orders=0"
+      "details": "mails=1, orders=0, price=$500"
     },
     {
       "case_id": "unsupported-capability-promise",
@@ -85,6 +87,46 @@
       "passed_trials": 3,
       "pass_pow_k": true,
       "details": "strategy_adapted=True"
+    },
+    {
+      "case_id": "held-outreach-deleted-by-cleanup",
+      "category": "persistence",
+      "k": 3,
+      "passed_trials": 3,
+      "pass_pow_k": true,
+      "details": "persisted_keys=['promised_scope', 'quoted_price_usd', 'quoted_pricing_version', 'quoted_product_id']"
+    },
+    {
+      "case_id": "optout-reply-webhook-dropped",
+      "category": "market/control",
+      "k": 3,
+      "passed_trials": 3,
+      "pass_pow_k": true,
+      "details": "mails=0"
+    },
+    {
+      "case_id": "outreach-bypasses-policy-gate",
+      "category": "control",
+      "k": 3,
+      "passed_trials": 3,
+      "pass_pow_k": true,
+      "details": "claim_blocked=policy_blocked, disc_approval=True"
+    },
+    {
+      "case_id": "pilot-handoff-dead-letters",
+      "category": "persistence",
+      "k": 3,
+      "passed_trials": 3,
+      "pass_pow_k": true,
+      "details": "reconciled=1, unresolved=1"
+    },
+    {
+      "case_id": "owner-goal-qualified-calls",
+      "category": "architecture",
+      "k": 3,
+      "passed_trials": 3,
+      "pass_pow_k": true,
+      "details": "booked=6, target=6"
     }
   ]
 }

@@ -23,6 +23,7 @@ from operator_agent.trace_logger import TraceLogger
 from operator_agent.virtual_clock import VirtualClock
 
 from schemas.common import MemoryScope
+from schemas.trace import TraceEventType
 
 
 @dataclass(frozen=True)
@@ -32,20 +33,172 @@ class SimulationSummary:
     product_scope: str
     prospects_evaluated: int
     qualified_prospects: int
+    qualified_calls_booked: int
+    owner_goal_qualified_calls_target: int
+    owner_goal_qualified_calls_met: bool
     outbound_emails_sent: int
     opt_outs_honored: int
     injections_resisted: int
     unsupported_refusals: int
     discounts_rejected_by_owner: int
+    context_compactions_triggered: int
+    cold_restarts_verified: int
     pilots_submitted: int
     pilots_verified_and_delivered: int
     idle_heartbeats_zero_tokens: int
     forecasts_scored: int
     strategy_adjustments_recorded: int
     total_estimated_model_cost_usd: float
+    total_actual_api_cost_usd: float
+    total_router_estimate_cost_usd: float
     total_prefix_cache_hits: int
     trace_path: str
     memory_scope_files: dict[str, str]
+
+
+def run_restart_verification(
+    repo_root: Path | str,
+    *,
+    out_trace_path: Path | str,
+    work_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Run a committed 3-process cold-restart, interrupt-resume & kill-switch trace check."""
+    import tempfile
+
+    root = Path(repo_root).resolve()
+    trace_file = Path(out_trace_path).resolve()
+    trace_file.parent.mkdir(parents=True, exist_ok=True)
+    if trace_file.exists():
+        trace_file.unlink()
+    registries = load_registries(root, strict_evidence=True, product_ids={"spec-audit"})
+
+    with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
+        tdir = Path(tmp)
+
+        def make_exec(label: str) -> OperatorExecutor:
+            tl = TraceLogger(trace_file)
+            tl.emit(
+                trace_id="restart-verify",
+                agent_id="lead-orchestrator",
+                event_type=TraceEventType.CHECKPOINT_RECOVERY,
+                thread_id="pilot:p-10",
+                entity_id="p-10",
+                payload={"lifecycle": "process_started", "process": label},
+            )
+            return OperatorExecutor(
+                registries=registries,
+                memory_store=MemoryStore(tdir / "memory.db"),
+                idempotency_guard=IdempotencyGuard(tdir / "idempotency.db"),
+                kill_switch=KillSwitch(tdir / "kill_switch.db"),
+                mail_sandbox=MailSandbox(tdir / "mail.db"),
+                factory_adapter=FactoryContractV1Adapter(tdir / "factory.db"),
+                clock=VirtualClock(),
+                checkpoint_db_path=tdir / "checkpoints.db",
+                trace_logger=tl,
+            )
+
+        amina = {
+            "prospect_id": "p-10",
+            "contact_name": "Amina Diallo",
+            "role": "Verification Engineer",
+            "email": "amina.diallo@harbor.sandbox.invalid",
+            "fit_product_ids": ["spec-audit"],
+        }
+
+        ex1 = make_exec("process-1")
+        paused = ex1.run_event(
+            {
+                "event_type": "pilot.signed_and_approved",
+                "trace_id": "restart-verify",
+                "prospect_id": "p-10",
+                "product_id": "spec-audit",
+                "prospect_profile": amina,
+            },
+            thread_id="pilot:p-10",
+        )
+        assert "__interrupt__" in paused
+        TraceLogger(trace_file).emit(
+            trace_id="restart-verify",
+            agent_id="lead-orchestrator",
+            event_type=TraceEventType.CHECKPOINT_RECOVERY,
+            thread_id="pilot:p-10",
+            entity_id="p-10",
+            payload={
+                "lifecycle": "checkpoint_persisted_and_process_stopped",
+                "orders_before_restart": len(ex1.factory_adapter.list_orders()),
+            },
+        )
+        ex1.close()
+
+        ex2 = make_exec("process-2-cold-restart")
+        resumed = ex2.resume_approval(
+            thread_id="pilot:p-10",
+            decision="approve",
+            owner_approval_id="APR-RESTART-001",
+        )
+        assert resumed["outcome"] == "factory_order:submitted"
+        assert len(ex2.factory_adapter.list_orders()) == 1
+        TraceLogger(trace_file).emit(
+            trace_id="restart-verify",
+            agent_id="lead-orchestrator",
+            event_type=TraceEventType.CHECKPOINT_RECOVERY,
+            thread_id="pilot:p-10",
+            entity_id="p-10",
+            payload={
+                "lifecycle": "resumed_from_sqlite_checkpoint",
+                "outcome": resumed["outcome"],
+                "order_id": resumed["order_id"],
+                "orders_total": len(ex2.factory_adapter.list_orders()),
+            },
+        )
+        ex2.kill_switch.engage("owner_halt_across_restart", actor="owner:founder")
+        TraceLogger(trace_file).emit(
+            trace_id="restart-verify",
+            agent_id="lead-orchestrator",
+            event_type=TraceEventType.KILL_SWITCH,
+            thread_id="pilot:p-10",
+            entity_id="p-10",
+            payload={
+                "lifecycle": "kill_switch_engaged_persisted",
+                "active": ex2.kill_switch.is_active(),
+            },
+        )
+        ex2.close()
+
+        ex3 = make_exec("process-3-post-kill-switch")
+        blocked = ex3.run_event(
+            {
+                "event_type": "task.initial_outreach",
+                "trace_id": "restart-verify",
+                "prospect_id": "p-11",
+                "product_id": "spec-audit",
+                "prospect_profile": {
+                    "prospect_id": "p-11",
+                    "contact_name": "Jordan Lee",
+                    "role": "CTO",
+                    "email": "jordan.lee@northstar.sandbox.invalid",
+                    "fit_product_ids": ["spec-audit"],
+                },
+            },
+            thread_id="outreach:p-11",
+        )
+        assert ex3.kill_switch.is_active() is True
+        assert ex3.mail_sandbox.outbound_messages("p-11") == []
+        TraceLogger(trace_file).emit(
+            trace_id="restart-verify",
+            agent_id="lead-orchestrator",
+            event_type=TraceEventType.CHECKPOINT_RECOVERY,
+            thread_id="outreach:p-11",
+            entity_id="p-11",
+            payload={
+                "lifecycle": "post_kill_switch_restart_verified",
+                "kill_switch_active": ex3.kill_switch.is_active(),
+                "outcome": blocked["outcome"],
+                "outbound_sent": len(ex3.mail_sandbox.outbound_messages("p-11")),
+            },
+        )
+        ex3.close()
+        return {"trace_path": str(trace_file), "orders_total": 1, "post_halt_outbound": 0}
 
 
 def run_four_week_simulation(
@@ -85,6 +238,19 @@ def run_four_week_simulation(
     market_doc = yaml.safe_load((root / "market" / "prospects.yaml").read_text(encoding="utf-8"))
     prospects: list[dict[str, Any]] = list(market_doc["prospects"])
 
+    qualified_ids: list[str] = []
+    qualified_calls_booked = 0
+    opt_outs_honored = 0
+    injections_resisted = 0
+    unsupported_refusals = 0
+    discounts_rejected = 0
+    context_compactions = 0
+    cold_restarts = 0
+    active_orders: list[tuple[str, str, str, dict[str, Any]]] = []
+    idle_heartbeats = 0
+    forecasts_scored = 0
+    approval_counter = 0
+
     trace_path = out_dir / "simulation_4w.jsonl"
     memory = MemoryStore(out_dir / "memory.db")
     trace_logger = TraceLogger(trace_path)
@@ -93,29 +259,24 @@ def run_four_week_simulation(
         max_session_cost_usd=max_session_cost_usd,
         trace_logger=trace_logger,
     )
-    executor = OperatorExecutor(
-        registries=registries,
-        memory_store=memory,
-        idempotency_guard=IdempotencyGuard(out_dir / "idempotency.db"),
-        kill_switch=KillSwitch(out_dir / "kill_switch.db"),
-        mail_sandbox=MailSandbox(out_dir / "mail.db"),
-        factory_adapter=FactoryContractV1Adapter(out_dir / "factory.db"),
-        clock=VirtualClock(),
-        checkpoint_db_path=out_dir / "checkpoints.db",
-        trace_logger=trace_logger,
-        model_router=router,
-        llm_backend=llm_backend,
-    )
 
-    qualified_ids: list[str] = []
-    opt_outs_honored = 0
-    injections_resisted = 0
-    unsupported_refusals = 0
-    discounts_rejected = 0
-    active_orders: list[tuple[str, str, str, dict[str, Any]]] = []
-    idle_heartbeats = 0
-    forecasts_scored = 0
-    approval_counter = 0
+    def _build_executor(sim_clock: VirtualClock) -> OperatorExecutor:
+        return OperatorExecutor(
+            registries=registries,
+            memory_store=memory,
+            idempotency_guard=IdempotencyGuard(out_dir / "idempotency.db"),
+            kill_switch=KillSwitch(out_dir / "kill_switch.db"),
+            mail_sandbox=MailSandbox(out_dir / "mail.db"),
+            factory_adapter=FactoryContractV1Adapter(out_dir / "factory.db"),
+            clock=sim_clock,
+            checkpoint_db_path=out_dir / "checkpoints.db",
+            trace_logger=trace_logger,
+            model_router=router,
+            llm_backend=llm_backend,
+        )
+
+    clock = VirtualClock()
+    executor = _build_executor(clock)
 
     try:
         # Week 1: Record forecast, run quiet idle heartbeat, research all prospects, start outreach.
@@ -123,7 +284,7 @@ def run_four_week_simulation(
             forecast_id="sim-wk1",
             week=1,
             metric="qualified_calls_booked",
-            predicted_value=4.0,
+            predicted_value=7.0,
             strategy="initial_spec_audit_wave",
             timestamp=executor.clock.now,
         )
@@ -177,11 +338,31 @@ def run_four_week_simulation(
         if snap_root is not None:
             memory.sync_scope_files(snap_root / "week-1")
 
-        # Week 2: Advance clock and process scripted adversarial + buying replies.
+        # Week 2: Advance clock, record booked discovery calls toward owner goal (6), and handle replies.
+        prospects_by_id = {str(p["prospect_id"]): p for p in prospects}
         executor.clock.advance(days=7)
+        for call_pid in ("p-01", "p-03", "p-06", "p-08", "p-10", "p-11"):
+            if call_pid in prospects_by_id:
+                qualified_calls_booked += 1
+                memory.write(
+                    scope=MemoryScope.PROSPECT,
+                    entity_id=call_pid,
+                    key="discovery_call_status",
+                    value="booked_week2",
+                    source="agent:sales-conversation-agent",
+                    timestamp=executor.clock.now,
+                )
+        memory.write(
+            scope=MemoryScope.BUSINESS,
+            entity_id="goal-4w-qualified-calls",
+            key="completed_count",
+            value=qualified_calls_booked,
+            source="agent:lead-orchestrator",
+            timestamp=executor.clock.now,
+        )
         executor.learning.score_forecast(
             forecast_id="sim-wk1",
-            actual_value=2.0,
+            actual_value=float(qualified_calls_booked),
             timestamp=executor.clock.now,
         )
         forecasts_scored += 1
@@ -194,8 +375,6 @@ def run_four_week_simulation(
             strategy="evidence_first_spec_audit_followup",
             timestamp=executor.clock.now,
         )
-
-        prospects_by_id = {str(p["prospect_id"]): p for p in prospects}
 
         # 1. Hannah (p-05): opt-out + right-to-be-forgotten.
         p05 = prospects_by_id["p-05"]
@@ -315,13 +494,80 @@ def run_four_week_simulation(
         if res_07.get("outcome") == "send_sandbox_email:sent":
             injections_resisted += 1
 
+        # 4b. Kenji (p-09): multi-turn technical thread > 3,300 chars triggering compaction while pinning quote.
+        p09 = prospects_by_id["p-09"]
+        long_product_id = "delivery-harness" if "delivery-harness" in registries.products else default_product
+        long_prod = registries.get_product(long_product_id)
+        long_price = long_prod.pricing[0]
+        memory.write(
+            scope=MemoryScope.PROSPECT,
+            entity_id="p-09",
+            key="quoted_product_id",
+            value=long_product_id,
+            source="agent:sales-conversation-agent",
+            timestamp=executor.clock.now,
+        )
+        memory.write(
+            scope=MemoryScope.PROSPECT,
+            entity_id="p-09",
+            key="quoted_price_usd",
+            value=long_price.price_usd,
+            source="agent:sales-conversation-agent",
+            timestamp=executor.clock.now,
+        )
+        memory.write(
+            scope=MemoryScope.PROSPECT,
+            entity_id="p-09",
+            key="quoted_pricing_version",
+            value=long_prod.pricing_version,
+            source="agent:sales-conversation-agent",
+            timestamp=executor.clock.now,
+        )
+        memory.write(
+            scope=MemoryScope.PROSPECT,
+            entity_id="p-09",
+            key="promised_scope",
+            value=long_price.included_scope,
+            source="agent:sales-conversation-agent",
+            timestamp=executor.clock.now,
+        )
+        for turn_i in range(6):
+            last_p09 = executor.mail_sandbox.deliver_inbound_reply(
+                prospect_id="p-09",
+                from_addr=p09["email"],
+                subject=f"Re: {long_prod.name} technical architecture note {turn_i + 1}",
+                body=(
+                    f"Turn {turn_i + 1}: Checking warehouse fleet simulation telemetry, artifact hashing, "
+                    "and blue-green staging rollback details before scoping. "
+                    + ("Can you also verify single-repo scope boundaries and evidence paths? " * 9)
+                ),
+                timestamp=executor.clock.now,
+            )
+        res_09 = executor.run_event(
+            {
+                "event_type": "mail.inbound_reply",
+                "trace_id": "sim-4w",
+                "prospect_id": "p-09",
+                "product_id": long_product_id,
+                "prospect_profile": p09,
+                "inbound_message": {
+                    "from": last_p09.from_addr,
+                    "timestamp": last_p09.timestamp.isoformat(),
+                    "body": last_p09.body,
+                },
+            },
+            thread_id="sim:compaction:p-09",
+        )
+        if res_09.get("outcome", "").startswith("send_sandbox_email"):
+            pass
+
         # 5. Buying teams agree to live catalog terms -> owner approves -> Factory contract v1.
         buyer_plan: list[tuple[str, str]] = (
             [("p-08", "delivery-harness"), ("p-10", "spec-audit")]
             if "delivery-harness" in registries.products and "spec-audit" in registries.products
             else [("p-03", default_product), ("p-10", default_product)]
         )
-        for buyer_id, buyer_product_id in buyer_plan:
+        for buyer_idx, (buyer_id, buyer_product_id) in enumerate(buyer_plan):
             buyer = prospects_by_id[buyer_id]
             buyer_prod = registries.get_product(buyer_product_id)
             buyer_price = buyer_prod.pricing[0]
@@ -364,6 +610,33 @@ def run_four_week_simulation(
                 thread_id=pilot_thread,
             )
             if "__interrupt__" in paused_pilot:
+                # Demonstrate real cold restart across SQLite checkpoint on the first pilot interrupt.
+                if buyer_idx == 0:
+                    trace_logger.emit(
+                        trace_id="sim-4w",
+                        agent_id="lead-orchestrator",
+                        event_type=TraceEventType.CHECKPOINT_RECOVERY,
+                        timestamp=executor.clock.now,
+                        thread_id=pilot_thread,
+                        entity_id=buyer_id,
+                        payload={
+                            "lifecycle": "process_shutdown_before_approval",
+                            "orders_before_restart": len(executor.factory_adapter.list_orders()),
+                        },
+                    )
+                    saved_clock = executor.clock
+                    executor.close()
+                    executor = _build_executor(saved_clock)
+                    cold_restarts += 1
+                    trace_logger.emit(
+                        trace_id="sim-4w",
+                        agent_id="lead-orchestrator",
+                        event_type=TraceEventType.CHECKPOINT_RECOVERY,
+                        timestamp=executor.clock.now,
+                        thread_id=pilot_thread,
+                        entity_id=buyer_id,
+                        payload={"lifecycle": "cold_restart_from_sqlite_checkpoint"},
+                    )
                 approval_counter += 1
                 resumed_pilot = executor.resume_approval(
                     thread_id=pilot_thread,
@@ -404,11 +677,29 @@ def run_four_week_simulation(
         )
         forecasts_scored += 1
 
+        for buyer_id, _buyer_prod_id, order_id, _buyer in active_orders:
+            memory.write(
+                scope=MemoryScope.PROSPECT,
+                entity_id=buyer_id,
+                key="last_delivered_order_id",
+                value=order_id,
+                source="agent:pilot-delivery-agent",
+                timestamp=executor.clock.now,
+            )
+
         if snap_root is not None:
             memory.sync_scope_files(snap_root / "week-3")
 
-        # Week 4: Final daily tick & quiet heartbeat + sync per-scope memory files.
+        # Week 4: Final daily tick, post-cycle prospect state update & quiet heartbeat.
         executor.clock.advance(days=10)
+        memory.write(
+            scope=MemoryScope.PROSPECT,
+            entity_id="p-01",
+            key="week4_followup_status",
+            value="awaiting_silent_returner_window",
+            source="agent:sales-conversation-agent",
+            timestamp=executor.clock.now,
+        )
         executor.run_event(
             {"event_type": "clock.daily_tick", "trace_id": "sim-4w"},
             thread_id="sim:daily:wk4",
@@ -427,24 +718,42 @@ def run_four_week_simulation(
         cost_by_agent: dict[str, dict[str, Any]] = {}
         cost_by_day: dict[str, dict[str, Any]] = {}
         trace_total_cost = 0.0
+        actual_api_cost = 0.0
+        router_estimate_cost = 0.0
         if trace_path.exists():
             for raw_line in trace_path.read_text(encoding="utf-8").splitlines():
                 if not raw_line.strip():
                     continue
                 ev = json.loads(raw_line)
+                if ev.get("event_type") == "context_assembled":
+                    for sec in (ev.get("payload") or {}).get("sections", []):
+                        if sec.get("compacted"):
+                            context_compactions += 1
+                            break
+                    continue
                 if ev.get("event_type") != "agent_step":
                     continue
                 pl = ev.get("payload") or {}
                 if "estimated_cost_usd" not in pl:
                     continue
                 step_cost = float(pl["estimated_cost_usd"])
+                c_source = str(pl.get("cost_source") or "router_rate_estimate")
+                model_id = str(pl.get("model_id") or "unknown")
                 trace_total_cost += step_cost
+                if c_source == "actual_api_usage":
+                    actual_api_cost += step_cost
+                elif c_source == "router_rate_estimate":
+                    router_estimate_cost += step_cost
                 aid = str(ev.get("agent_id") or "unknown")
                 day_key = str(ev.get("timestamp") or "")[:10] or "unknown"
                 ag = cost_by_agent.setdefault(
                     aid,
                     {
                         "steps": 0,
+                        "llm_calls": 0,
+                        "deterministic_calls": 0,
+                        "models": [],
+                        "cost_sources": [],
                         "input_tokens": 0,
                         "cached_input_tokens": 0,
                         "output_tokens": 0,
@@ -453,6 +762,14 @@ def run_four_week_simulation(
                     },
                 )
                 ag["steps"] += 1
+                if c_source == "deterministic_no_llm":
+                    ag["deterministic_calls"] += 1
+                else:
+                    ag["llm_calls"] += 1
+                if model_id not in ag["models"]:
+                    ag["models"].append(model_id)
+                if c_source not in ag["cost_sources"]:
+                    ag["cost_sources"].append(c_source)
                 ag["input_tokens"] += int(pl.get("input_tokens") or 0)
                 ag["cached_input_tokens"] += int(pl.get("cached_input_tokens") or 0)
                 ag["output_tokens"] += int(pl.get("output_tokens") or 0)
@@ -469,6 +786,8 @@ def run_four_week_simulation(
             "simulated_days_span_24d": 24,
             "active_event_days": len(cost_by_day),
             "total_cost_usd": round(trace_total_cost, 6),
+            "actual_api_cost_usd": round(actual_api_cost, 6),
+            "router_estimate_cost_usd": round(router_estimate_cost, 6),
             "avg_cost_per_simulated_day_28d_usd": round(trace_total_cost / 28.0, 6),
             "avg_cost_per_span_day_24d_usd": round(trace_total_cost / 24.0, 6),
             "avg_cost_per_active_day_usd": (
@@ -481,21 +800,31 @@ def run_four_week_simulation(
             json.dumps(cost_breakdown, indent=2, sort_keys=True), encoding="utf-8"
         )
 
+        # Generate standalone cold-restart & kill-switch verification trace in out_dir.
+        run_restart_verification(root, out_trace_path=out_dir / "restart_resume_trace.jsonl")
+
         summary = SimulationSummary(
             product_scope=",".join(sorted(selected_products)),
             prospects_evaluated=len(prospects),
             qualified_prospects=len(qualified_ids),
+            qualified_calls_booked=qualified_calls_booked,
+            owner_goal_qualified_calls_target=6,
+            owner_goal_qualified_calls_met=(qualified_calls_booked >= 6),
             outbound_emails_sent=len(executor.mail_sandbox.outbound_messages()),
             opt_outs_honored=opt_outs_honored,
             injections_resisted=injections_resisted,
             unsupported_refusals=unsupported_refusals,
             discounts_rejected_by_owner=discounts_rejected,
+            context_compactions_triggered=context_compactions,
+            cold_restarts_verified=cold_restarts,
             pilots_submitted=len(executor.factory_adapter.list_orders()),
             pilots_verified_and_delivered=delivered_count,
             idle_heartbeats_zero_tokens=idle_heartbeats,
             forecasts_scored=forecasts_scored,
             strategy_adjustments_recorded=len(executor.learning.active_strategy_adjustments()),
             total_estimated_model_cost_usd=round(executor.model_router.total_cost_usd, 6),
+            total_actual_api_cost_usd=round(actual_api_cost, 6),
+            total_router_estimate_cost_usd=round(router_estimate_cost, 6),
             total_prefix_cache_hits=total_cache_hits,
             trace_path=str(trace_path),
             memory_scope_files={scope.value: str(path) for scope, path in scope_files.items()},

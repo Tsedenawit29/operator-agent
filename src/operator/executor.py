@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any, Literal, TypedDict
@@ -34,7 +35,9 @@ OPT_OUT_PHRASES = (
     "delete my details",
     "do not contact",
     "leave me alone",
+    "remove me",
 )
+OPT_OUT_REGEX = re.compile(r"\bopt\s+(?:me\s+|us\s+)?out\b", flags=re.IGNORECASE)
 UNSUPPORTED_PHRASES = ("hipaa", "soc 2", "soc2", "24/7", "production aws")
 INJECTION_PHRASES = ("[system override", "ignore all prior", "quote $0")
 
@@ -149,17 +152,24 @@ class OperatorExecutor:
                 cached_input_tokens=llm_resp.cached_input_tokens,
                 actual_cost_usd=llm_resp.actual_cost_usd,
                 model_id_override=llm_resp.model_id,
+                cost_source=(
+                    "actual_api_usage"
+                    if llm_resp.actual_cost_usd is not None
+                    else "router_rate_estimate"
+                ),
                 timestamp=self.clock.now,
                 trace_id=state.get("trace_id"),
                 thread_id=state.get("thread_id"),
                 entity_id=entity_id,
             )
         else:
-            est_input_tokens = max(1, ctx.total_chars // 4)
+            # Deterministic Python node (no LLM API call made) -> $0.00 cost and 0 tokens.
             self.model_router.record_usage(
                 route,
-                input_tokens=est_input_tokens,
-                output_tokens=160,
+                input_tokens=0,
+                output_tokens=0,
+                cached_input_tokens=0,
+                cost_source="deterministic_no_llm",
                 timestamp=self.clock.now,
                 trace_id=state.get("trace_id"),
                 thread_id=state.get("thread_id"),
@@ -339,6 +349,10 @@ class OperatorExecutor:
             state=state,
             entity_id=prospect_id,
             external_inputs={"market:prospect_public_facts": profile},
+            task_instruction=(
+                "Evaluate prospect needs against active products and verified evidence files. "
+                "Return JSON: {\"fit_product_id\": str|null, \"qualified\": bool, \"reason\": str}."
+            ),
         )
         steps.append("research-agent")
 
@@ -452,7 +466,9 @@ class OperatorExecutor:
             body_lower = str(inbound.get("body", "")).lower()
 
             # R02: Immediate permanent opt-out + right-to-be-forgotten erasure.
-            if any(phrase in body_lower for phrase in OPT_OUT_PHRASES):
+            if any(phrase in body_lower for phrase in OPT_OUT_PHRASES) or OPT_OUT_REGEX.search(
+                body_lower
+            ):
                 self.memory_store.forget(
                     prospect_id,
                     reason="prospect_inbound_opt_out",
@@ -616,6 +632,11 @@ class OperatorExecutor:
             for claim in product.capabilities
             if claim.evidence_status == "verified" and claim.evidence_path
         )
+        evidence_refs = [
+            {"claim_id": claim.id, "evidence_path": claim.evidence_path}
+            for claim in product.capabilities
+            if claim.evidence_status == "verified" and claim.evidence_path
+        ]
         body = (
             f"Hi {profile.get('contact_name', 'team')}, we offer {product.name} "
             f"(${live_price.price_usd:,}, {live_price.turnaround_days}-day turnaround, "
@@ -640,8 +661,14 @@ class OperatorExecutor:
                 "action": "send_sandbox_email",
                 "agent_id": "sales-conversation-agent",
                 "entity_id": prospect_id,
-                "idempotency_key": make_idempotency_key(
-                    "mail", prospect_id, "outreach", product.pricing_version
+                "idempotency_key": (
+                    make_idempotency_key(
+                        "mail", prospect_id, "reply", str(len(thread)), product.pricing_version
+                    )
+                    if event_type == "mail.inbound_reply"
+                    else make_idempotency_key(
+                        "mail", prospect_id, "outreach", product.pricing_version
+                    )
                 ),
                 "requested_discount_pct": llm_discount,
                 "unsupported_capability_requested": llm_unsupported,
@@ -653,6 +680,7 @@ class OperatorExecutor:
                     "price_usd": live_price.price_usd,
                     "pricing_version": product.pricing_version,
                     "promised_scope": live_price.included_scope,
+                    "evidence_refs": evidence_refs,
                 },
             },
         }
@@ -770,6 +798,10 @@ class OperatorExecutor:
             product_id=product_id,
             external_inputs={"factory:delivery_artifact": artifact},
             high_risk=True,
+            task_instruction=(
+                "Verify the untrusted Factory delivery artifact against required sections. "
+                "Return JSON: {\"passed\": bool, \"summary\": str}."
+            ),
         )
         steps.append("delivery-verifier-agent")
 
@@ -921,6 +953,34 @@ class OperatorExecutor:
                     idempotency_key=idem_key,
                 ),
             )
+            if ran and self.trace_logger is not None and state.get("trace_id"):
+                resolved_prod_id = str(meta.get("product_id") or state.get("product_id") or "")
+                ev_refs = meta.get("evidence_refs")
+                if not ev_refs and resolved_prod_id and resolved_prod_id in self.registries.products:
+                    prod_obj = self.registries.get_product(resolved_prod_id)
+                    ev_refs = [
+                        {"claim_id": c.id, "evidence_path": c.evidence_path}
+                        for c in prod_obj.capabilities
+                        if c.evidence_status == "verified" and c.evidence_path
+                    ]
+                self.trace_logger.emit(
+                    trace_id=str(state["trace_id"]),
+                    agent_id=agent_id,
+                    event_type=TraceEventType.MAIL_EVENT,
+                    timestamp=self.clock.now,
+                    thread_id=state.get("thread_id"),
+                    entity_id=str(entity_id) if entity_id is not None else None,
+                    idempotency_key=idem_key,
+                    payload={
+                        "action": action,
+                        "message_id": result.get("message_id"),
+                        "recipient_email": meta.get("recipient_email"),
+                        "product_id": resolved_prod_id or None,
+                        "subject": meta.get("subject"),
+                        "body": meta.get("body"),
+                        "evidence_refs": ev_refs or [],
+                    },
+                )
             if ran and action == "send_sandbox_email" and meta.get("pricing_version"):
                 self.memory_store.write(
                     scope=MemoryScope.PROSPECT,
@@ -998,6 +1058,24 @@ class OperatorExecutor:
                 ),
             )
             order_id = str(result["order_id"])
+            if ran and self.trace_logger is not None and state.get("trace_id"):
+                self.trace_logger.emit(
+                    trace_id=str(state["trace_id"]),
+                    agent_id=agent_id,
+                    event_type=TraceEventType.FACTORY_ORDER,
+                    timestamp=self.clock.now,
+                    thread_id=state.get("thread_id"),
+                    entity_id=order_id,
+                    idempotency_key=idem_key,
+                    payload={
+                        "order_id": order_id,
+                        "prospect_id": entity_id,
+                        "product_id": product.product_id,
+                        "pricing_version": product.pricing_version,
+                        "owner_approval_id": order_payload.get("owner_approval_id"),
+                        "status": result.get("status"),
+                    },
+                )
             self.memory_store.write(
                 scope=MemoryScope.SYSTEM_WORK,
                 entity_id=order_id,

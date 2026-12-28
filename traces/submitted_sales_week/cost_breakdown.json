@@ -1,88 +1,112 @@
 {
   "active_event_days": 4,
-  "avg_cost_per_active_day_usd": 0.017091,
-  "avg_cost_per_simulated_day_28d_usd": 0.002442,
-  "avg_cost_per_span_day_24d_usd": 0.002848,
+  "actual_api_cost_usd": 0.040883,
+  "avg_cost_per_active_day_usd": 0.010221,
+  "avg_cost_per_simulated_day_28d_usd": 0.00146,
+  "avg_cost_per_span_day_24d_usd": 0.001703,
   "by_agent": {
     "delivery-verifier-agent": {
       "cache_hits": 0,
       "cached_input_tokens": 0,
-      "cost_usd": 0.001075,
-      "input_tokens": 1407,
+      "cost_sources": [
+        "actual_api_usage"
+      ],
+      "cost_usd": 0.00099,
+      "deterministic_calls": 0,
+      "input_tokens": 1810,
+      "llm_calls": 2,
       "models": [
         "openai/gpt-4.1-mini"
       ],
-      "output_tokens": 320,
+      "output_tokens": 166,
       "steps": 2
     },
     "lead-orchestrator": {
       "cache_hits": 68,
-      "cached_input_tokens": 33405,
-      "cost_usd": 0.034348,
-      "input_tokens": 62951,
-      "models": [
-        "openai/gpt-4.1-mini"
+      "cached_input_tokens": 0,
+      "cost_sources": [
+        "deterministic_no_llm"
       ],
-      "output_tokens": 12000,
-      "steps": 75
+      "cost_usd": 0.0,
+      "deterministic_calls": 76,
+      "input_tokens": 0,
+      "llm_calls": 0,
+      "models": [
+        "deterministic-code"
+      ],
+      "output_tokens": 0,
+      "steps": 76
     },
     "pilot-delivery-agent": {
       "cache_hits": 2,
-      "cached_input_tokens": 804,
-      "cost_usd": 0.001122,
-      "input_tokens": 4243,
-      "models": [
-        "google/gemini-2.5-flash"
+      "cached_input_tokens": 0,
+      "cost_sources": [
+        "deterministic_no_llm"
       ],
-      "output_tokens": 960,
+      "cost_usd": 0.0,
+      "deterministic_calls": 6,
+      "input_tokens": 0,
+      "llm_calls": 0,
+      "models": [
+        "deterministic-code"
+      ],
+      "output_tokens": 0,
       "steps": 6
     },
     "research-agent": {
       "cache_hits": 31,
-      "cached_input_tokens": 18327,
-      "cost_usd": 0.005757,
-      "input_tokens": 31645,
-      "models": [
-        "google/gemini-2.5-flash"
+      "cached_input_tokens": 28160,
+      "cost_sources": [
+        "actual_api_usage"
       ],
-      "output_tokens": 5120,
-      "steps": 32
-    },
-    "sales-conversation-agent": {
-      "cache_hits": 34,
-      "cached_input_tokens": 0,
-      "cost_usd": 0.026061,
-      "input_tokens": 39316,
+      "cost_usd": 0.012743,
+      "deterministic_calls": 0,
+      "input_tokens": 39475,
+      "llm_calls": 32,
       "models": [
         "openai/gpt-4.1-mini"
       ],
-      "output_tokens": 6460,
-      "steps": 38
+      "output_tokens": 3378,
+      "steps": 32
+    },
+    "sales-conversation-agent": {
+      "cache_hits": 35,
+      "cached_input_tokens": 1024,
+      "cost_sources": [
+        "actual_api_usage"
+      ],
+      "cost_usd": 0.02715,
+      "deterministic_calls": 0,
+      "input_tokens": 41174,
+      "llm_calls": 39,
+      "models": [
+        "openai/gpt-4.1-mini"
+      ],
+      "output_tokens": 6868,
+      "steps": 39
     }
   },
   "by_day": {
     "2026-01-05": {
-      "cost_usd": 0.054862,
+      "cost_usd": 0.034234,
       "steps": 128
     },
     "2026-01-12": {
-      "cost_usd": 0.009493,
-      "steps": 16
+      "cost_usd": 0.005659,
+      "steps": 18
     },
     "2026-01-18": {
-      "cost_usd": 0.003145,
+      "cost_usd": 0.00099,
       "steps": 8
     },
     "2026-01-28": {
-      "cost_usd": 0.000863,
+      "cost_usd": 0.0,
       "steps": 1
     }
   },
+  "router_estimate_cost_usd": 0.0,
   "simulated_days_configured_28d": 28,
-  "simulated_days_covered": 28,
   "simulated_days_span_24d": 24,
-  "sum_by_agent_usd": 0.068363,
-  "sum_by_day_usd": 0.068363,
-  "total_cost_usd": 0.068363,
-  "trace_path": "traces/submitted_sales_week/simulation_4w.jsonl"
+  "total_cost_usd": 0.040883,
+  "trace_path": "/home/tsedenawit/Documents/projects/personal/operator-agent/traces/submitted_sales_week/simulation_4w.jsonl"
 }

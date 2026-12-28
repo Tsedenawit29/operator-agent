@@ -7,7 +7,7 @@ mission: >-
   detect goal pace risk early, route tasks, and escalate approval requests to the owner.
 
 context_recipe:
-  total_max_chars: 8000
+  total_max_chars: 9800
   compaction_strategy: "Keep rolling 7-day daily summaries and active blocker/approval table; drop verbose specialist logs."
   preserved_commitment_fields:
     - "goal_targets"
@@ -22,7 +22,7 @@ context_recipe:
       trust_level: "trusted_registry"
     - name: "product_catalog_summary"
       source: "registry:products"
-      max_chars: 1500
+      max_chars: 3200
       required: true
       trust_level: "trusted_registry"
     - name: "business_metrics_snapshot"

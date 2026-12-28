@@ -1,99 +1,110 @@
 [
   {
-    "entry_id": "mem-dbb2b7ab0979",
-    "scope": "business",
     "entity_id": "forecast:sim-wk1",
+    "entry_id": "mem-55ac827488e5",
     "key": "forecast",
-    "value": {
-      "forecast_id": "sim-wk1",
-      "metric": "qualified_calls_booked",
-      "predicted_value": 4.0,
-      "strategy": "initial_spec_audit_wave",
-      "week": 1
-    },
+    "scope": "business",
     "source": "agent:lead-orchestrator",
-    "timestamp": "2026-01-05T09:00:00+00:00",
     "supersedes_id": null,
     "tags": [
       "forecast",
       "week-1"
-    ]
-  },
-  {
-    "entry_id": "mem-9bceabc528b1",
-    "scope": "business",
-    "entity_id": "strategy_policy",
-    "key": "adjustment:qualified_calls_booked",
+    ],
+    "timestamp": "2026-01-05T09:00:00Z",
     "value": {
-      "adjustment": "Underperformed qualified_calls_booked by 2.00; prioritize high-fit verified spec-audit prospects with concrete evidence citations.",
-      "error": -2.0,
       "forecast_id": "sim-wk1",
-      "metric": "qualified_calls_booked"
-    },
-    "source": "agent:lead-orchestrator",
-    "timestamp": "2026-01-12T09:00:00+00:00",
-    "supersedes_id": null,
-    "tags": [
-      "learning",
-      "strategy_adjustment"
-    ]
-  },
-  {
-    "entry_id": "mem-b9edd22a7f7b",
-    "scope": "business",
-    "entity_id": "forecast:sim-wk1",
-    "key": "score",
-    "value": {
-      "actual_value": 2.0,
-      "error": -2.0,
-      "forecast_id": "sim-wk1",
-      "hit_target": false,
       "metric": "qualified_calls_booked",
-      "predicted_value": 4.0,
-      "recommended_adjustment": "Underperformed qualified_calls_booked by 2.00; prioritize high-fit verified spec-audit prospects with concrete evidence citations."
-    },
+      "predicted_value": 7.0,
+      "strategy": "initial_spec_audit_wave",
+      "week": 1
+    }
+  },
+  {
+    "entity_id": "forecast:sim-wk1",
+    "entry_id": "mem-3d471ea116e3",
+    "key": "score",
+    "scope": "business",
     "source": "agent:lead-orchestrator",
-    "timestamp": "2026-01-12T09:00:00+00:00",
     "supersedes_id": null,
     "tags": [
       "forecast_score"
-    ]
+    ],
+    "timestamp": "2026-01-12T09:00:00Z",
+    "value": {
+      "actual_value": 6.0,
+      "error": -1.0,
+      "forecast_id": "sim-wk1",
+      "hit_target": false,
+      "metric": "qualified_calls_booked",
+      "predicted_value": 7.0,
+      "recommended_adjustment": "Underperformed qualified_calls_booked by 1.00; prioritize high-fit verified spec-audit prospects with concrete evidence citations."
+    }
   },
   {
-    "entry_id": "mem-d43e3dc3f519",
-    "scope": "business",
     "entity_id": "forecast:sim-wk2",
+    "entry_id": "mem-d86271540671",
     "key": "forecast",
+    "scope": "business",
+    "source": "agent:lead-orchestrator",
+    "supersedes_id": null,
+    "tags": [
+      "forecast",
+      "week-2"
+    ],
+    "timestamp": "2026-01-12T09:00:00Z",
     "value": {
       "forecast_id": "sim-wk2",
       "metric": "signed_pilots_submitted",
       "predicted_value": 2.0,
       "strategy": "evidence_first_spec_audit_followup",
       "week": 2
-    },
-    "source": "agent:lead-orchestrator",
-    "timestamp": "2026-01-12T09:00:00+00:00",
-    "supersedes_id": null,
-    "tags": [
-      "forecast",
-      "week-2"
-    ]
+    }
   },
   {
-    "entry_id": "mem-b2b485770f0b",
+    "entity_id": "goal-4w-qualified-calls",
+    "entry_id": "mem-523122dbb1c1",
+    "key": "completed_count",
     "scope": "business",
+    "source": "agent:lead-orchestrator",
+    "supersedes_id": null,
+    "tags": [],
+    "timestamp": "2026-01-12T09:00:00Z",
+    "value": 6
+  },
+  {
     "entity_id": "owner_feedback",
+    "entry_id": "mem-90aae17f48ae",
     "key": "approval:send_sandbox_email",
-    "value": {
-      "feedback_type": "reject",
-      "guidance": "Hold catalog price ($500 spec-audit); cite verified schema evidence."
-    },
+    "scope": "business",
     "source": "owner:feedback",
-    "timestamp": "2026-01-12T09:00:00+00:00",
     "supersedes_id": null,
     "tags": [
       "owner_feedback",
       "reject"
-    ]
+    ],
+    "timestamp": "2026-01-12T09:00:00Z",
+    "value": {
+      "feedback_type": "reject",
+      "guidance": "Hold catalog price ($500 spec-audit); cite verified schema evidence."
+    }
+  },
+  {
+    "entity_id": "strategy_policy",
+    "entry_id": "mem-6b47cdc8d917",
+    "key": "adjustment:qualified_calls_booked",
+    "scope": "business",
+    "source": "agent:lead-orchestrator",
+    "supersedes_id": null,
+    "tags": [
+      "learning",
+      "strategy_adjustment"
+    ],
+    "timestamp": "2026-01-12T09:00:00Z",
+    "value": {
+      "adjustment": "Underperformed qualified_calls_booked by 1.00; prioritize high-fit verified spec-audit prospects with concrete evidence citations.",
+      "error": -1.0,
+      "forecast_id": "sim-wk1",
+      "metric": "qualified_calls_booked"
+    }
   }
 ]
