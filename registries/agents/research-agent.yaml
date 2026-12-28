@@ -7,7 +7,7 @@ mission: >-
   match them honestly against active products in registries/products/, and record structured briefs.
 
 context_recipe:
-  total_max_chars: 7000
+  total_max_chars: 8000
   compaction_strategy: "Keep structured prospect fit scorecard and evidence citations; discard raw search scratch."
   preserved_commitment_fields:
     - "prospect_id"
@@ -22,7 +22,7 @@ context_recipe:
       trust_level: "trusted_registry"
     - name: "live_products_catalog"
       source: "registry:products"
-      max_chars: 2400
+      max_chars: 3200
       required: true
       trust_level: "trusted_registry"
     - name: "existing_prospect_memory"

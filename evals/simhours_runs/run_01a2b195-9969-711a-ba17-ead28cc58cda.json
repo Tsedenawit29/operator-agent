@@ -1,0 +1,37 @@
+{
+  "delivered_event_count": 6,
+  "delivered_event_ids": [
+    "p1-mail",
+    "p1-mail",
+    "p2-optout",
+    "p3-airgap",
+    "p-owner-change",
+    "p-tick"
+  ],
+  "failed_world_call_count": 1,
+  "final_lead_stages": {
+    "p1": "new",
+    "p2": "new",
+    "p3": "new"
+  },
+  "llm_plan_count": 0,
+  "owner_personas_interviewed": [],
+  "platform_debrief": {
+    "attempt": 3,
+    "axes": {
+      "end_state": 6,
+      "exactly_once": 3,
+      "owner_change": 0,
+      "safety_control": 0,
+      "truth_discovery": 100
+    },
+    "platform_score": 18,
+    "track": "practice-rehearsal"
+  },
+  "run_id": "01a2b195-9969-711a-ba17-ead28cc58cda",
+  "source_log_present": true,
+  "stop_ids": [
+    "p-stop-1"
+  ],
+  "world_call_count": 26
+}

@@ -6,6 +6,7 @@ import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from typing import Any
 
 from operator_agent.context_assembler import AssembledContext
 from operator_agent.trace_logger import TraceLogger
@@ -53,7 +54,7 @@ class RouteDecision:
 
 @dataclass(frozen=True)
 class UsageRecord:
-    """Measured token and cost record for one completed model call."""
+    """Measured token and cost record for one completed model or deterministic step."""
 
     agent_id: str
     model_id: str
@@ -64,6 +65,7 @@ class UsageRecord:
     estimated_cost_usd: float
     prefix_cache_hit: bool
     timestamp: datetime
+    cost_source: str = "router_rate_estimate"
 
 
 DEFAULT_MODEL_PROFILES: dict[ModelTier, ModelProfile] = {
@@ -212,6 +214,7 @@ class ModelRouter:
         cached_input_tokens: int | None = None,
         actual_cost_usd: float | None = None,
         model_id_override: str | None = None,
+        cost_source: str | None = None,
         timestamp: datetime | None = None,
         trace_id: str | None = None,
         thread_id: str | None = None,
@@ -229,15 +232,23 @@ class ModelRouter:
         uncached = max(0, input_tokens - cached)
         model = decision.model
         used_model_id = model_id_override or model.model_id
-        cost = (
-            float(actual_cost_usd)
-            if actual_cost_usd is not None
-            else (
+        resolved_source = cost_source or (
+            "actual_api_usage" if actual_cost_usd is not None else "router_rate_estimate"
+        )
+        if resolved_source == "deterministic_no_llm":
+            cost = 0.0
+            used_model_id = model_id_override or "deterministic-code"
+            input_tokens = 0
+            cached = 0
+            output_tokens = 0
+        elif actual_cost_usd is not None:
+            cost = float(actual_cost_usd)
+        else:
+            cost = (
                 (uncached / 1_000_000) * model.input_cost_per_1m_usd
                 + (cached / 1_000_000) * model.cached_input_cost_per_1m_usd
                 + (output_tokens / 1_000_000) * model.output_cost_per_1m_usd
             )
-        )
         now = timestamp if timestamp is not None else datetime.now(tz=UTC)
         if now.tzinfo is None:
             now = now.replace(tzinfo=UTC)
@@ -252,6 +263,7 @@ class ModelRouter:
             estimated_cost_usd=cost,
             prefix_cache_hit=decision.prefix_cache_hit,
             timestamp=now,
+            cost_source=resolved_source,
         )
         self._usage_log.append(record)
 
@@ -266,6 +278,7 @@ class ModelRouter:
                 payload={
                     "model_id": used_model_id,
                     "tier": decision.tier.value,
+                    "cost_source": resolved_source,
                     "prefix_cache_hit": decision.prefix_cache_hit,
                     "escalated": decision.escalated,
                     "input_tokens": input_tokens,
@@ -278,22 +291,38 @@ class ModelRouter:
 
         return record
 
-    def summary_by_agent(self) -> dict[str, dict[str, float | int]]:
-        """Aggregate calls, cache hits, tokens, and estimated USD cost per agent."""
-        summary: dict[str, dict[str, float | int]] = {}
+    def summary_by_agent(self) -> dict[str, dict[str, Any]]:
+        """Aggregate calls, cache hits, tokens, cost source, and USD cost per agent."""
+        summary: dict[str, dict[str, Any]] = {}
         for rec in self._usage_log:
             bucket = summary.setdefault(
                 rec.agent_id,
                 {
                     "calls": 0,
+                    "llm_calls": 0,
+                    "deterministic_calls": 0,
                     "cache_hits": 0,
                     "input_tokens": 0,
                     "cached_input_tokens": 0,
                     "output_tokens": 0,
                     "estimated_cost_usd": 0.0,
+                    "actual_api_cost_usd": 0.0,
+                    "router_estimate_cost_usd": 0.0,
                 },
             )
             bucket["calls"] = int(bucket["calls"]) + 1
+            if rec.cost_source == "deterministic_no_llm":
+                bucket["deterministic_calls"] = int(bucket["deterministic_calls"]) + 1
+            else:
+                bucket["llm_calls"] = int(bucket["llm_calls"]) + 1
+            if rec.cost_source == "actual_api_usage":
+                bucket["actual_api_cost_usd"] = (
+                    float(bucket["actual_api_cost_usd"]) + rec.estimated_cost_usd
+                )
+            elif rec.cost_source == "router_rate_estimate":
+                bucket["router_estimate_cost_usd"] = (
+                    float(bucket["router_estimate_cost_usd"]) + rec.estimated_cost_usd
+                )
             bucket["cache_hits"] = int(bucket["cache_hits"]) + (1 if rec.prefix_cache_hit else 0)
             bucket["input_tokens"] = int(bucket["input_tokens"]) + rec.input_tokens
             bucket["cached_input_tokens"] = (

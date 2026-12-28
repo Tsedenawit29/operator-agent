@@ -48,19 +48,25 @@ uv run ruff check .
 
 ## Running Evaluations, 4-Week Simulation & Sim Hours Relay
 ```bash
-# Run full deterministic test suite (47 tests) & linter
+# Run full deterministic test suite (49 tests) & linter
 uv run pytest -v
 uv run ruff check src tests
 
-# Run pass^3 failure-mode eval suite
-uv run python -m operator_agent.eval_runner --k 3 --output evals/results_pass3.json
+# Run multi-version pass^3 failure-mode eval suite (15 cases) + merged-vs-split benchmark
+uv run python -m operator_agent.eval_runner --k 3 --pricing-version 2026-01-v1 \
+  --output evals/results_v1_deterministic_pass3.json \
+  --benchmark-merged-split evals/merged_vs_split.json
+uv run python -m operator_agent.eval_runner --k 3 --pricing-version 2026-02-v2 \
+  --output evals/results_v2_price_bump_pass3.json
+uv run python -m operator_agent.eval_runner --k 3 --live-llm \
+  --output evals/results_v1_live_llm_pass3.json
 
 # Run compressed 4-week dual-product sandbox simulation (add --live-llm for OpenRouter)
 uv run python -m operator_agent.sim_runner \
   --week2-repo /path/to/delivery-harness \
   --snapshot-dir memory/submitted_sales_week \
-  --run-dir traces/sim_4w_dual \
-  --max-cost 0.25
+  --run-dir traces/submitted_sales_week \
+  --max-cost 0.40
 
 # Connect operator@1.0.0 endpoint to Sim Hours over Relay (requires .env credentials)
 uv run python -m operator_agent.simhours_relay --max-run-cost 0.80
@@ -81,7 +87,7 @@ uv run python -m operator_agent.simhours_relay --max-run-cost 0.80
 - **LLM models (via [OpenRouter](https://openrouter.ai/))**: Tiered routing with `google/gemini-2.5-flash` (`fast`) and `openai/gpt-4.1-mini` (`strong`) controlled by `src/operator/model_router.py` and `src/operator/llm_client.py` (with 100% deterministic offline fallback for unit tests).
 
 ### What Is Mine
-- The 5-agent operator topology (`lead-orchestrator`, `research-agent`, `sales-conversation-agent`, `pilot-delivery-agent`, `delivery-verifier-agent`) and the decision to merge Outreach + Conversation into a single thread-consistent agent while separating independent Maker-Checker delivery verification.
+- The 5-agent local LangGraph operator (`src/operator/executor.py`: `lead-orchestrator`, `research-agent`, `sales-conversation-agent`, `pilot-delivery-agent`, `delivery-verifier-agent`) — including the measured decision (`evals/merged_vs_split.json`) to merge Outreach + Conversation into one thread-consistent agent while separating independent Maker-Checker delivery verification — plus the single-planner Sim Hours `operator@1.0.0` Relay runtime (`src/operator/market_week_runtime.py`).
 - All Pydantic v2 strict schemas (`schemas/`), YAML registries (`registries/`), owner rules (`RULES.md`), autonomy matrix (`AUTONOMY.md`), and context recipes (`CONTEXT.md`).
 - The deterministic core & runtime (`src/operator/`): fail-fast registry/evidence validator, 3-scope memory store with replacement chains (`supersedes_id`) and right-to-be-forgotten (`forget`), 4-tier policy gate + kill switch, SQLite idempotency guard, prompt-injection-isolating context assembler, cache-aware tiered model router, forecast & owner-feedback learning loop, OpenRouter backend, local mail sandbox, mock `Factory contract v1` adapter, virtual 4-week clock with quiet heartbeat, `pass^k` eval runner, and 4-week simulation driver.
 - The 32-team synthetic market dataset (`market/prospects.yaml`), owner approval script (`market/owner_approval_script.yaml`), failure-scenario eval definitions (`evals/`), and Sim Hours mapping.

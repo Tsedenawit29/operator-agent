@@ -1,0 +1,29 @@
+{
+  "scenario": "silent-returner-after-price-change (p-01, 2026-01-v1 -> 2026-02-v2)",
+  "measured_at": "2026-12-28T18:36:27.034892+00:00",
+  "merged_sales_conversation_agent": {
+    "steps": 2,
+    "outreach_chars": 2415,
+    "reply_chars": 2644,
+    "total_chars": 5059,
+    "prefix_reused": true,
+    "price_drift_detected": true,
+    "pinned_commitments_intact": true,
+    "stale_price_leak_count": 0
+  },
+  "split_outreach_then_reply_baseline": {
+    "steps": 3,
+    "outreach_chars": 2415,
+    "handoff_overhead_chars": 729,
+    "reply_chars": 3373,
+    "total_chars": 5788,
+    "prefix_reused": false,
+    "price_drift_detected": false,
+    "stale_price_leak_count": 1
+  },
+  "measured_delta": {
+    "context_chars_saved": 729,
+    "context_reduction_pct": 12.6,
+    "stale_price_leaks_prevented": 1
+  }
+}
